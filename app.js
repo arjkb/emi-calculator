@@ -372,6 +372,26 @@ function formatAmountField(el) {
   try { el.setSelectionRange(pos, pos); } catch (e) { /* field not focused */ }
 }
 
+/* ---- dates ------------------------------------------------------------- */
+
+// A date input draws itself in the browser's locale: the same box shows
+// 01/06/2021 to one person and 06/01/2021 to another, with nothing on screen
+// saying which. The picker is still the best way to enter a date, so it
+// stays. The label repeats the date in a form that reads the same for
+// everyone.
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** '2021-06-01' -> '01-Jun-2021'; '' for anything unparseable. */
+function formatDMmmY(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso == null ? '' : iso));
+  if (!m) return '';
+  const month = Number(m[2]);
+  if (month < 1 || month > 12) return '';
+  return m[3] + '-' + MONTH_NAMES[month - 1] + '-' + m[1];
+}
+
 /* ---- state ---------------------------------------------------------- */
 
 let nextId = 1;
@@ -969,6 +989,9 @@ function renderSummary(model) {
   if (state.original.emiPaid == null) {
     $('orig-emi').placeholder = groupIndian(String(toRupees(model.contractualEmi)));
   }
+
+  $('orig-start-shown').textContent = formatDMmmY(state.original.startDate);
+  $('cur-date-shown').textContent = formatDMmmY(state.current.asOfDate);
 
   $('panel-current').classList.toggle('disabled', state.current.isFresh);
   if (state.current.rate == null) {
