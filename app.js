@@ -23,10 +23,10 @@ function toRupees(paise) {
 }
 
 /**
- * Instalments are whole rupees, rounded to nearest — the figure a lender
+ * Instalments are whole rupees, rounded to the nearest – the figure a lender
  * quotes and every other calculator shows. Rounding leaves the schedule a
- * little short or long of the balance by the end; the final instalment
- * absorbs that, which is what `target` in buildSchedule is for.
+ * little short or long by the end. The final instalment covers the
+ * difference; see `target` in buildSchedule.
  */
 function roundToRupee(paise) {
   return Math.round(paise / 100) * 100;
@@ -157,15 +157,15 @@ function buildSchedule(opts) {
    * The month the loan must be cleared by.
    *
    * A whole-rupee EMI almost never divides the balance exactly. Round ₹50L at
-   * 8.5% over 240 months to the nearest rupee and the true term becomes
-   * 240.0023 months, so paying the instalment strictly would leave about ₹100
-   * trailing into a 241st month. A 240-month loan is 240 months long, so when
-   * the tenure is known (`termMonths`) the instalment at that month absorbs
-   * whatever is left instead. That is what a lender does.
+   * 8.5% over 240 months to the nearest rupee and the real term becomes
+   * 240.0023 months, so paying that instalment every month would leave about
+   * ₹100 trailing into a 241st month. A 240-month loan runs 240 months, so
+   * when the tenure is known (`termMonths`) the instalment in that month
+   * covers whatever is left. A lender does the same.
    *
-   * Without a stated tenure the term is genuinely emergent, so it comes from
-   * the closed form and is recomputed whenever an event moves the balance,
-   * rate or EMI.
+   * With no tenure given, the term is whatever the numbers work out to. It
+   * comes from the closed form, and is worked out again whenever an event
+   * moves the balance, the rate or the EMI.
    */
   const fixedTerm = opts.termMonths != null;
   let target = startMonth + (fixedTerm ? opts.termMonths : monthsFor(balance, r, emi));
@@ -210,9 +210,9 @@ function buildSchedule(opts) {
     const payoff = balance + interest;
     let paid, principal;
     if (emi >= payoff || month >= target) {
-      // Final instalment. It clears whatever is left, so it can come in a
-      // little light or a little heavy depending on which way the rounding
-      // of the EMI went.
+      // Final instalment. It clears whatever is left, so it can be a little
+      // smaller or a little larger than the rest, depending on which way the
+      // EMI was rounded.
       paid = payoff;
       principal = balance;
     } else {
@@ -459,34 +459,34 @@ function buildModel() {
   });
   const original = buildSchedule({
     balance: principal, annualRate: o.rate, emi: paidEmi, startMonth: 0,
-    // Paying more than the contractual EMI finishes the loan early on its own;
-    // paying less genuinely takes longer. Only hold the loan to its stated
-    // tenure when the instalment is at least the contractual one, otherwise the
-    // shortfall would be forced into a balloon payment that never happened.
+    // Pay more than the contractual EMI and the loan ends early by itself. Pay
+    // less and it really does take longer. So hold the loan to its stated
+    // tenure only when the instalment covers the contractual one. Otherwise
+    // the shortfall turns into a balloon payment that never happened.
     termMonths: paidEmi >= contractualEmi ? tenure : null
   });
 
   const asOfMonth = c.isFresh ? 0 : monthsBetween(o.startDate, c.asOfDate);
   const scheduledBalance = original.error ? 0 : balanceAtMonth(original.rows, asOfMonth);
 
-  // Left blank, the outstanding tracks the scheduled balance – so the page
-  // opens on a loan that is exactly on schedule, and editing the sanctioned
-  // amount moves it rather than stranding a figure from the old loan and
-  // announcing that you are wildly behind.
+  // Left blank, the outstanding follows the scheduled balance. The page then
+  // opens on a loan that is exactly on schedule, and changing the sanctioned
+  // amount moves the outstanding with it. Otherwise a figure from the old loan
+  // would stay behind and claim you are far behind schedule.
   const outstandingIsAuto = !c.isFresh && c.outstanding == null;
   const outstanding = c.isFresh ? principal
                   : outstandingIsAuto ? scheduledBalance
                   : toPaise(c.outstanding);
 
-  // Left blank, the current rate follows the original. Changing the sanction
-  // rate then moves both, instead of leaving a stale figure behind here.
+  // Left blank, the current rate follows the original rate. Changing the
+  // original then moves both, instead of leaving a stale figure here.
   const currentRate = (c.isFresh || c.rate == null) ? o.rate : c.rate;
   const currentEmi = c.emi == null ? paidEmi : toPaise(c.emi);
   const aheadBy = scheduledBalance - outstanding;
 
-  // Rate resets belong to the loan, not to a payoff strategy: they happen
-  // whatever you do. Applying them to every scenario keeps the comparison
-  // like-for-like instead of relying on you to repeat the rule on each card.
+  // Rate resets belong to the loan, not to a payoff plan: they happen whatever
+  // you do. So every scenario gets them. That keeps the comparison fair, and
+  // saves you repeating the same rule on each card.
   const rateEvents = expandRules(state.rateChanges.map(function (rc) {
     return { kind: 'rate', id: rc.id, month: rc.month, rate: rc.rate, mode: rc.mode };
   }), asOfMonth, MAX_MONTHS);
@@ -534,18 +534,18 @@ function buildModel() {
 // Fields holding rupee amounts, which get live comma grouping.
 const AMOUNT_FIELDS = ['orig-principal', 'orig-emi', 'cur-outstanding', 'cur-emi'];
 
-// A number input sanitises anything that is not a valid floating-point number
-// to the empty string – "5 ", " 5", "5." and "5a" all read back as "". Coercing
-// that to 0 would silently recalculate the loan at 0% p.a. or a zero tenure, so
-// a blank reading on these fields means "keep the last good value" instead.
-// Amount fields are excluded: there, blank legitimately means "use the default".
+// A number input turns anything that is not a valid number into an empty
+// string: "5 ", " 5", "5." and "5a" all read back as "". Treating that as 0
+// would quietly recalculate the loan at 0% a year, or at a zero tenure. So on
+// these fields a blank reading means "keep the last good value".
+// Amount fields are excluded: there, blank really does mean "use the default".
 const KEEP_ON_BLANK = ['orig-rate', 'orig-years', 'orig-months', 'cur-rate',
                      'orig-start', 'cur-date'];
 
 function bindInputs() {
-  // [ id, apply, onCleared? ] – onCleared runs when a KEEP_ON_BLANK field is
-  // left empty, which is the only way to tell a deliberate clear from the
-  // half-typed values a number input reports as "".
+  // [ id, apply, onCleared? ]. onCleared runs when a KEEP_ON_BLANK field is
+  // left empty. Leaving the field is the only way to tell a deliberate clear
+  // from the half-typed values a number input reports as "".
   const map = [
     ['orig-principal', function (v) { state.original.principal = parseAmount(v) || 0; }],
     ['orig-rate', function (v) { state.original.rate = parseNum(v, 0); }],
@@ -1015,10 +1015,10 @@ function renderSummary(model) {
 /* ---- comparison table -------------------------------------------------- */
 
 /**
- * A column heading with its explanation. The text is drawn by CSS from
- * data-tip rather than left to the browser's native `title`, which is slow,
- * unreliable and unreachable by keyboard or touch. tabindex makes it show on
- * focus too, and the visually hidden copy is what a screen reader reads.
+ * A column heading with its explanation. CSS draws the text from data-tip
+ * instead of using the browser's own `title`, which is slow, unreliable and
+ * unreachable by keyboard or touch. tabindex makes it show on focus too, and
+ * a screen reader reads the visually hidden copy.
  */
 function th(label, explanation) {
   return '<th tabindex="0" data-tip="' + escapeHtml(explanation) + '">' +
@@ -1387,9 +1387,9 @@ function init() {
 
   renderAll();
 
-  // Some browsers restore form controls after DOMContentLoaded, which would
-  // leave the visible fields disagreeing with state. Reassert state as the
-  // source of truth once the page has fully loaded.
+  // Some browsers restore form controls after DOMContentLoaded, which leaves
+  // the visible fields disagreeing with state. Fill them from state again once
+  // the page has fully loaded.
   window.addEventListener('load', function () {
     fillInputs();
     render();

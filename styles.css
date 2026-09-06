@@ -446,10 +446,10 @@ button.icon:hover { background: color-mix(in srgb, var(--color-accent) 10%, tran
   -webkit-overflow-scrolling: touch;
 }
 
-/* Scrolling on one axis forces the other to clip too, so a heading tooltip
-   hanging below the header row needs body rows underneath it to have room.
-   The schedule always has plenty; the comparison can be down to a single
-   baseline row, so it reserves the height itself. */
+/* Scrolling on one axis makes the other clip too, so a tooltip hanging below
+   the header row needs body rows under it for room. The schedule always has
+   plenty. The comparison can be down to a single baseline row, so it reserves
+   the height itself. */
 .table-wrap:has(#comparison) { padding-bottom: 72px; }
 
 table {
