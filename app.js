@@ -12,7 +12,7 @@
    never the twelfth root of the effective rate.
    ========================================================================== */
 
-var MAX_MONTHS = 1200; // 100 years; a runaway simulation trips this
+const MAX_MONTHS = 1200; // 100 years; a runaway simulation trips this
 
 function toPaise(rupees) {
   return Math.round(Number(rupees) * 100);
@@ -43,7 +43,7 @@ function monthlyRate(annualPercent) {
 function emiFor(balance, r, months) {
   if (months <= 0 || balance <= 0) return 0;
   if (r === 0) return roundToRupee(balance / months);
-  var factor = Math.pow(1 + r, months);
+  const factor = Math.pow(1 + r, months);
   return roundToRupee((balance * r * factor) / (factor - 1));
 }
 
@@ -57,7 +57,7 @@ function monthsFor(balance, r, emi) {
   if (emi <= 0) return Infinity;
   if (r === 0) return Math.ceil(balance / emi);
   if (emi <= balance * r) return Infinity;
-  var n = -Math.log(1 - (balance * r) / emi) / Math.log(1 + r);
+  const n = -Math.log(1 - (balance * r) / emi) / Math.log(1 + r);
   return Math.ceil(n - 1e-9);
 }
 
@@ -77,13 +77,13 @@ function monthsFor(balance, r, emi) {
 function expandRules(rules, offset, horizon) {
   offset = offset || 0;
   horizon = horizon || MAX_MONTHS;
-  var events = [];
+  const events = [];
 
   rules.forEach(function (rule) {
     if (rule.kind === 'recurring') {
-      var every = Math.max(1, Math.round(rule.everyK || 1));
-      var month = Math.max(1, Math.round(rule.startMonth || 1));
-      var fired = 0;
+      const every = Math.max(1, Math.round(rule.everyK || 1));
+      let month = Math.max(1, Math.round(rule.startMonth || 1));
+      let fired = 0;
       while (month <= horizon) {
         if (rule.endType === 'count' && fired >= rule.endValue) break;
         if (rule.endType === 'until' && month > rule.endValue) break;
@@ -131,22 +131,22 @@ function expandRules(rules, offset, horizon) {
  *           finalEmi, error }.
  */
 function buildSchedule(opts) {
-  var balance = opts.balance;
-  var r = monthlyRate(opts.annualRate);
-  var emi = opts.emi;
-  var startMonth = opts.startMonth || 0;
-  var events = opts.events || [];
+  let balance = opts.balance;
+  let r = monthlyRate(opts.annualRate);
+  let emi = opts.emi;
+  const startMonth = opts.startMonth || 0;
+  const events = opts.events || [];
 
-  var byMonth = {};
+  const byMonth = {};
   events.forEach(function (ev) {
     (byMonth[ev.month] = byMonth[ev.month] || []).push(ev);
   });
 
-  var rows = [];
-  var totalInterest = 0;
-  var totalPaid = 0;
-  var totalExtra = 0;
-  var month = startMonth;
+  const rows = [];
+  let totalInterest = 0;
+  let totalPaid = 0;
+  let totalExtra = 0;
+  let month = startMonth;
 
   if (balance <= 0) {
     return { rows: rows, totalInterest: 0, totalPaid: 0, totalExtra: 0,
@@ -167,11 +167,11 @@ function buildSchedule(opts) {
    * the closed form and is recomputed whenever an event moves the balance,
    * rate or EMI.
    */
-  var fixedTerm = opts.termMonths != null;
-  var target = startMonth + (fixedTerm ? opts.termMonths : monthsFor(balance, r, emi));
-  var retarget = function (from) {
+  const fixedTerm = opts.termMonths != null;
+  let target = startMonth + (fixedTerm ? opts.termMonths : monthsFor(balance, r, emi));
+  const retarget = function (from) {
     if (fixedTerm) return;
-    var n = monthsFor(balance, r, emi);
+    const n = monthsFor(balance, r, emi);
     if (n !== Infinity) target = from + n;
   };
 
@@ -180,15 +180,15 @@ function buildSchedule(opts) {
       return { rows: rows, error: 'This loan does not close within 100 years. Check the EMI and rate.' };
     }
     month += 1;
-    var due = byMonth[month] || [];
+    const due = byMonth[month] || [];
 
     // 1. Rate resets take effect at the start of the month.
-    for (var i = 0; i < due.length; i++) {
+    for (let i = 0; i < due.length; i++) {
       if (due[i].type !== 'rate') continue;
-      var newR = monthlyRate(due[i].rate);
+      const newR = monthlyRate(due[i].rate);
       if (due[i].mode === 'recompute') {
         // Keep the payoff date implied by the old rate; move the EMI instead.
-        var remaining = monthsFor(balance, r, emi);
+        const remaining = monthsFor(balance, r, emi);
         if (remaining !== Infinity) emi = emiFor(balance, newR, remaining);
       }
       r = newR;
@@ -196,7 +196,7 @@ function buildSchedule(opts) {
     }
 
     // 2. The instalment.
-    var interest = Math.round(balance * r);
+    const interest = Math.round(balance * r);
     if (emi <= interest) {
       return {
         rows: rows,
@@ -206,9 +206,9 @@ function buildSchedule(opts) {
       };
     }
 
-    var opening = balance;
-    var payoff = balance + interest;
-    var paid, principal;
+    const opening = balance;
+    const payoff = balance + interest;
+    let paid, principal;
     if (emi >= payoff || month >= target) {
       // Final instalment. It clears whatever is left, so it can come in a
       // little light or a little heavy depending on which way the rounding
@@ -222,19 +222,19 @@ function buildSchedule(opts) {
     balance -= principal;
 
     // 3. Prepayments land at the end of the month.
-    var prepaid = 0;
-    for (var j = 0; j < due.length; j++) {
+    let prepaid = 0;
+    for (let j = 0; j < due.length; j++) {
       if (due[j].type !== 'prepay' || balance <= 0) continue;
       // The last occurrence of a recurring rule routinely overshoots; clamp
       // it to the payoff amount rather than treating it as an error.
-      var amount = Math.min(due[j].amount, balance);
+      const amount = Math.min(due[j].amount, balance);
       if (amount <= 0) continue;
-      var balanceBefore = balance;
+      const balanceBefore = balance;
       balance -= amount;
       prepaid += amount;
       if (due[j].mode === 'emi' && balance > 0) {
         // Hold the payoff date, lower the instalment.
-        var keepMonths = monthsFor(balanceBefore, r, emi);
+        const keepMonths = monthsFor(balanceBefore, r, emi);
         if (keepMonths !== Infinity) emi = emiFor(balance, r, keepMonths);
       }
       retarget(month);
@@ -271,7 +271,7 @@ function buildSchedule(opts) {
 function balanceAtMonth(rows, k) {
   if (!rows.length) return 0;
   if (k < rows[0].month) return rows[0].openingBalance;
-  for (var i = 0; i < rows.length; i++) {
+  for (let i = 0; i < rows.length; i++) {
     if (rows[i].month === k) return rows[i].closingBalance;
   }
   return 0; // past the payoff
@@ -279,8 +279,8 @@ function balanceAtMonth(rows, k) {
 
 /** Scenario measured against the do-nothing baseline. */
 function compare(scenario, baseline) {
-  var extra = scenario.totalExtra - baseline.totalExtra;
-  var saved = baseline.totalInterest - scenario.totalInterest;
+  const extra = scenario.totalExtra - baseline.totalExtra;
+  const saved = baseline.totalInterest - scenario.totalInterest;
   return {
     monthsSaved: baseline.months - scenario.months,
     interestSaved: saved,
@@ -295,7 +295,7 @@ function compare(scenario, baseline) {
    PART 2 – DOM LAYER
    ========================================================================== */
 
-var rupeeFormatter = new Intl.NumberFormat('en-IN', {
+const rupeeFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: 'INR',
   maximumFractionDigits: 0
@@ -312,10 +312,10 @@ function formatPaise(paise) {
 
 function formatMonths(n) {
   if (!isFinite(n)) return '–';
-  var sign = n < 0 ? '-' : '';
+  const sign = n < 0 ? '-' : '';
   n = Math.abs(n);
-  var y = Math.floor(n / 12);
-  var m = n % 12;
+  const y = Math.floor(n / 12);
+  const m = n % 12;
   if (y && m) return sign + y + 'y ' + m + 'm';
   if (y) return sign + y + 'y';
   return sign + m + 'm';
@@ -326,7 +326,7 @@ function $(id) {
 }
 
 function parseNum(value, fallback) {
-  var n = parseFloat(value);
+  const n = parseFloat(value);
   return isFinite(n) ? n : fallback;
 }
 
@@ -336,7 +336,7 @@ function parseNum(value, fallback) {
 // commas as you type: a number input rejects them outright, and rupee figures
 // in lakhs are close to unreadable without the Indian 2-2-3 grouping.
 
-var MAX_AMOUNT_DIGITS = 12;
+const MAX_AMOUNT_DIGITS = 12;
 
 function digitsOf(value) {
   return String(value).replace(/\D/g, '').slice(0, MAX_AMOUNT_DIGITS).replace(/^0+(?=\d)/, '');
@@ -349,7 +349,7 @@ function groupIndian(digits) {
 
 /** Value of an amount field in whole rupees; null when the field is empty. */
 function parseAmount(value) {
-  var digits = digitsOf(value);
+  const digits = digitsOf(value);
   return digits === '' ? null : Number(digits);
 }
 
@@ -358,13 +358,13 @@ function parseAmount(value) {
  * than letting inserted commas push it around.
  */
 function formatAmountField(el) {
-  var caret = el.selectionStart;
-  var digitsBeforeCaret = String(el.value).slice(0, caret).replace(/\D/g, '').length;
-  var formatted = groupIndian(digitsOf(el.value));
+  const caret = el.selectionStart;
+  const digitsBeforeCaret = String(el.value).slice(0, caret).replace(/\D/g, '').length;
+  const formatted = groupIndian(digitsOf(el.value));
   if (formatted === el.value) return;
   el.value = formatted;
 
-  var pos = 0, seen = 0;
+  let pos = 0, seen = 0;
   while (pos < formatted.length && seen < digitsBeforeCaret) {
     if (/\d/.test(formatted.charAt(pos))) seen++;
     pos++;
@@ -374,12 +374,12 @@ function formatAmountField(el) {
 
 /* ---- state ---------------------------------------------------------- */
 
-var nextId = 1;
+let nextId = 1;
 function makeId() {
   return 'i' + nextId++;
 }
 
-var state = {
+const state = {
   original: {
     principal: 5000000,
     rate: 8.5,
@@ -406,7 +406,7 @@ var state = {
 };
 
 function todayISO() {
-  var d = new Date();
+  const d = new Date();
   return d.getFullYear() + '-' +
          String(d.getMonth() + 1).padStart(2, '0') + '-' +
          String(d.getDate()).padStart(2, '0');
@@ -415,15 +415,15 @@ function todayISO() {
 /* ---- derived model --------------------------------------------------- */
 
 function monthsBetween(fromISO, toISO) {
-  var a = new Date(fromISO + 'T00:00:00');
-  var b = new Date(toISO + 'T00:00:00');
+  const a = new Date(fromISO + 'T00:00:00');
+  const b = new Date(toISO + 'T00:00:00');
   if (isNaN(a) || isNaN(b)) return 0;
-  var n = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+  const n = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
   return Math.max(0, n);
 }
 
 function monthLabel(startISO, monthNumber) {
-  var d = new Date(startISO + 'T00:00:00');
+  const d = new Date(startISO + 'T00:00:00');
   if (isNaN(d)) return 'Month ' + monthNumber;
   d.setMonth(d.getMonth() + monthNumber);
   return d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
@@ -433,7 +433,7 @@ function monthLabel(startISO, monthNumber) {
 function rulesToPaise(rules) {
   return rules.map(function (rule) {
     if (rule.kind === 'rate') return rule;
-    var copy = Object.assign({}, rule);
+    const copy = Object.assign({}, rule);
     copy.amount = toPaise(rule.amount);
     return copy;
   });
@@ -443,51 +443,57 @@ function rulesToPaise(rules) {
  * Everything the renderers need, computed from state in one place.
  */
 function buildModel() {
-  var o = state.original;
-  var c = state.current;
+  const o = state.original;
+  const c = state.current;
 
-  var principal = toPaise(o.principal);
-  var tenure = Math.round(o.years * 12 + o.months);
-  var r = monthlyRate(o.rate);
+  const principal = toPaise(o.principal);
+  const tenure = Math.round(o.years * 12 + o.months);
+  const r = monthlyRate(o.rate);
 
-  var contractualEmi = emiFor(principal, r, tenure);
-  var paidEmi = o.emiPaid == null ? contractualEmi : toPaise(o.emiPaid);
+  const contractualEmi = emiFor(principal, r, tenure);
+  const paidEmi = o.emiPaid == null ? contractualEmi : toPaise(o.emiPaid);
 
-  var contractual = buildSchedule({
-    balance: principal, annualRate: o.rate, emi: contractualEmi, startMonth: 0
+  const contractual = buildSchedule({
+    balance: principal, annualRate: o.rate, emi: contractualEmi, startMonth: 0,
+    termMonths: tenure
   });
-  var original = buildSchedule({
-    balance: principal, annualRate: o.rate, emi: paidEmi, startMonth: 0
+  const original = buildSchedule({
+    balance: principal, annualRate: o.rate, emi: paidEmi, startMonth: 0,
+    // Paying more than the contractual EMI finishes the loan early on its own;
+    // paying less genuinely takes longer. Only hold the loan to its stated
+    // tenure when the instalment is at least the contractual one, otherwise the
+    // shortfall would be forced into a balloon payment that never happened.
+    termMonths: paidEmi >= contractualEmi ? tenure : null
   });
 
-  var asOfMonth = c.isFresh ? 0 : monthsBetween(o.startDate, c.asOfDate);
-  var scheduledBalance = original.error ? 0 : balanceAtMonth(original.rows, asOfMonth);
+  const asOfMonth = c.isFresh ? 0 : monthsBetween(o.startDate, c.asOfDate);
+  const scheduledBalance = original.error ? 0 : balanceAtMonth(original.rows, asOfMonth);
 
   // Left blank, the outstanding tracks the scheduled balance – so the page
   // opens on a loan that is exactly on schedule, and editing the sanctioned
   // amount moves it rather than stranding a figure from the old loan and
   // announcing that you are wildly behind.
-  var outstandingIsAuto = !c.isFresh && c.outstanding == null;
-  var outstanding = c.isFresh ? principal
+  const outstandingIsAuto = !c.isFresh && c.outstanding == null;
+  const outstanding = c.isFresh ? principal
                   : outstandingIsAuto ? scheduledBalance
                   : toPaise(c.outstanding);
 
   // Left blank, the current rate follows the original. Changing the sanction
   // rate then moves both, instead of leaving a stale figure behind here.
-  var currentRate = (c.isFresh || c.rate == null) ? o.rate : c.rate;
-  var currentEmi = c.emi == null ? paidEmi : toPaise(c.emi);
-  var aheadBy = scheduledBalance - outstanding;
+  const currentRate = (c.isFresh || c.rate == null) ? o.rate : c.rate;
+  const currentEmi = c.emi == null ? paidEmi : toPaise(c.emi);
+  const aheadBy = scheduledBalance - outstanding;
 
   // Rate resets belong to the loan, not to a payoff strategy: they happen
   // whatever you do. Applying them to every scenario keeps the comparison
   // like-for-like instead of relying on you to repeat the rule on each card.
-  var rateEvents = expandRules(state.rateChanges.map(function (rc) {
+  const rateEvents = expandRules(state.rateChanges.map(function (rc) {
     return { kind: 'rate', id: rc.id, month: rc.month, rate: rc.rate, mode: rc.mode };
   }), asOfMonth, MAX_MONTHS);
 
-  var results = state.scenarios.map(function (sc) {
-    var events = expandRules(rulesToPaise(sc.rules), asOfMonth, MAX_MONTHS).concat(rateEvents);
-    var run = buildSchedule({
+  const results = state.scenarios.map(function (sc) {
+    const events = expandRules(rulesToPaise(sc.rules), asOfMonth, MAX_MONTHS).concat(rateEvents);
+    const run = buildSchedule({
       balance: outstanding,
       annualRate: currentRate,
       emi: currentEmi,
@@ -497,7 +503,7 @@ function buildModel() {
     return { scenario: sc, run: run };
   });
 
-  var baseline = results[0].run;
+  const baseline = results[0].run;
   results.forEach(function (res) {
     res.delta = res.run.error || baseline.error ? null : compare(res.run, baseline);
   });
@@ -526,18 +532,21 @@ function buildModel() {
 /* ---- input panels ---------------------------------------------------- */
 
 // Fields holding rupee amounts, which get live comma grouping.
-var AMOUNT_FIELDS = ['orig-principal', 'orig-emi', 'cur-outstanding', 'cur-emi'];
+const AMOUNT_FIELDS = ['orig-principal', 'orig-emi', 'cur-outstanding', 'cur-emi'];
 
 // A number input sanitises anything that is not a valid floating-point number
 // to the empty string – "5 ", " 5", "5." and "5a" all read back as "". Coercing
 // that to 0 would silently recalculate the loan at 0% p.a. or a zero tenure, so
 // a blank reading on these fields means "keep the last good value" instead.
 // Amount fields are excluded: there, blank legitimately means "use the default".
-var KEEP_ON_BLANK = ['orig-rate', 'orig-years', 'orig-months', 'cur-rate',
+const KEEP_ON_BLANK = ['orig-rate', 'orig-years', 'orig-months', 'cur-rate',
                      'orig-start', 'cur-date'];
 
 function bindInputs() {
-  var map = [
+  // [ id, apply, onCleared? ] – onCleared runs when a KEEP_ON_BLANK field is
+  // left empty, which is the only way to tell a deliberate clear from the
+  // half-typed values a number input reports as "".
+  const map = [
     ['orig-principal', function (v) { state.original.principal = parseAmount(v) || 0; }],
     ['orig-rate', function (v) { state.original.rate = parseNum(v, 0); }],
     ['orig-years', function (v) { state.original.years = parseNum(v, 0); }],
@@ -546,26 +555,32 @@ function bindInputs() {
     ['orig-emi', function (v) { state.original.emiPaid = parseAmount(v); }],
     ['cur-date', function (v) { state.current.asOfDate = v; }],
     ['cur-outstanding', function (v) { state.current.outstanding = parseAmount(v); }],
-    ['cur-rate', function (v) { state.current.rate = parseNum(v, 0); }],
+    ['cur-rate', function (v) { state.current.rate = parseNum(v, 0); },
+                 function () { state.current.rate = null; }],
     ['cur-emi', function (v) { state.current.emi = parseAmount(v); }]
   ];
 
-  map.forEach(function (pair) {
-    var el = $(pair[0]);
-    var isAmount = AMOUNT_FIELDS.indexOf(pair[0]) !== -1;
-    var keepOnBlank = KEEP_ON_BLANK.indexOf(pair[0]) !== -1;
+  map.forEach(function (entry) {
+    const el = $(entry[0]);
+    const apply = entry[1];
+    const onCleared = entry[2];
+    const isAmount = AMOUNT_FIELDS.indexOf(entry[0]) !== -1;
+    const keepOnBlank = KEEP_ON_BLANK.indexOf(entry[0]) !== -1;
 
     el.addEventListener('input', function () {
       if (isAmount) formatAmountField(el);
       if (keepOnBlank && el.value === '') return;
-      pair[1](el.value);
+      apply(el.value);
       render();
     });
 
     // Leaving a field mid-edit shouldn't strand a blank box over a live value.
     if (keepOnBlank) {
       el.addEventListener('blur', function () {
-        if (el.value === '') fillInputs();
+        if (el.value !== '') return;
+        if (onCleared) onCleared();
+        fillInputs();
+        render();
       });
     }
   });
@@ -598,7 +613,7 @@ function bindInputs() {
 }
 
 function fillInputs() {
-  var o = state.original, c = state.current;
+  const o = state.original, c = state.current;
   $('orig-principal').value = groupIndian(String(o.principal));
   $('orig-rate').value = o.rate;
   $('orig-years').value = o.years;
@@ -607,7 +622,7 @@ function fillInputs() {
   $('orig-emi').value = o.emiPaid == null ? '' : groupIndian(String(o.emiPaid));
   $('cur-date').value = c.asOfDate;
   $('cur-outstanding').value = c.outstanding == null ? '' : groupIndian(String(c.outstanding));
-  $('cur-rate').value = c.rate;
+  $('cur-rate').value = c.rate == null ? '' : c.rate;
   $('cur-emi').value = c.emi == null ? '' : groupIndian(String(c.emi));
   $('is-fresh').checked = c.isFresh;
 }
@@ -615,7 +630,8 @@ function fillInputs() {
 /* ---- scenario editor -------------------------------------------------- */
 
 function defaultRateChange() {
-  return { id: makeId(), month: 12, rate: state.current.rate + 0.5, mode: 'keep' };
+  const rate = state.current.rate == null ? state.original.rate : state.current.rate;
+  return { id: makeId(), month: 12, rate: rate + 0.5, mode: 'keep' };
 }
 
 function defaultRule(kind) {
@@ -629,14 +645,14 @@ function defaultRule(kind) {
 }
 
 function findScenario(id) {
-  for (var i = 0; i < state.scenarios.length; i++) {
+  for (let i = 0; i < state.scenarios.length; i++) {
     if (state.scenarios[i].id === id) return state.scenarios[i];
   }
   return null;
 }
 
 function findRule(scenario, id) {
-  for (var i = 0; i < scenario.rules.length; i++) {
+  for (let i = 0; i < scenario.rules.length; i++) {
     if (scenario.rules[i].id === id) return scenario.rules[i];
   }
   return null;
@@ -660,7 +676,7 @@ function money(value, field) {
 }
 
 function select(value, field, options) {
-  var html = '<select data-field="' + field + '">';
+  let html = '<select data-field="' + field + '">';
   options.forEach(function (opt) {
     html += '<option value="' + opt[0] + '"' + (opt[0] === value ? ' selected' : '') +
             '>' + escapeHtml(opt[1]) + '</option>';
@@ -669,7 +685,7 @@ function select(value, field, options) {
 }
 
 function ruleHtml(rule, index) {
-  var body = '';
+  let body = '';
 
   if (rule.kind === 'recurring') {
     body =
@@ -724,7 +740,7 @@ function renderRateChanges(model) {
 }
 
 function bindRateChanges() {
-  var list = $('rate-change-list');
+  const list = $('rate-change-list');
 
   $('add-rate-change').addEventListener('click', function () {
     state.rateChanges.push(defaultRateChange());
@@ -732,18 +748,18 @@ function bindRateChanges() {
   });
 
   list.addEventListener('click', function (ev) {
-    var button = ev.target.closest('button[data-action="remove-rate"]');
+    const button = ev.target.closest('button[data-action="remove-rate"]');
     if (!button) return;
-    var rid = button.closest('.rule').dataset.rid;
+    const rid = button.closest('.rule').dataset.rid;
     state.rateChanges = state.rateChanges.filter(function (rc) { return rc.id !== rid; });
     renderAll();
   });
 
-  var apply = function (el) {
-    var field = el.dataset.field;
+  const apply = function (el) {
+    const field = el.dataset.field;
     if (!field) return false;
-    var rid = el.closest('.rule').dataset.rid;
-    var rc = state.rateChanges.filter(function (x) { return x.id === rid; })[0];
+    const rid = el.closest('.rule').dataset.rid;
+    const rc = state.rateChanges.filter(function (x) { return x.id === rid; })[0];
     if (!rc) return false;
     if (el.tagName !== 'SELECT' && el.value === '') return false; // see KEEP_ON_BLANK
     rc[field] = el.tagName === 'SELECT' ? el.value : parseNum(el.value, 0);
@@ -760,20 +776,20 @@ function bindRateChanges() {
   });
 
   list.addEventListener('focusout', function (ev) {
-    var el = ev.target;
+    const el = ev.target;
     if (!el.dataset || !el.dataset.field || el.value !== '') return;
-    var ruleEl = el.closest('.rule');
+    const ruleEl = el.closest('.rule');
     if (!ruleEl) return;
-    var rc = state.rateChanges.filter(function (x) { return x.id === ruleEl.dataset.rid; })[0];
+    const rc = state.rateChanges.filter(function (x) { return x.id === ruleEl.dataset.rid; })[0];
     if (rc) restoreFieldValue(el, rc[el.dataset.field]);
   });
 }
 
 function scenarioHtml(sc, model, index) {
-  var res = model.results[index];
-  var isBaseline = sc.id === 'baseline';
+  const res = model.results[index];
+  const isBaseline = sc.id === 'baseline';
 
-  var summary;
+  let summary;
   if (res.run.error) {
     summary = '<span class="bad">' + escapeHtml(res.run.error) + '</span>';
   } else {
@@ -784,7 +800,7 @@ function scenarioHtml(sc, model, index) {
     }
   }
 
-  var rules = sc.rules.length
+  const rules = sc.rules.length
     ? '<ul class="rules">' + sc.rules.map(ruleHtml).join('') + '</ul>'
     : '<p class="muted">No extra payments – the loan carrying on exactly as it is. ' +
       'Every other scenario is measured against this one.</p>';
@@ -792,7 +808,7 @@ function scenarioHtml(sc, model, index) {
   // The baseline defines what "saved" means, so it must not take extra
   // payments: adding one would silently re-baseline every other row. A rate
   // reset is not a choice you make, so it stays available here.
-  var addRule = isBaseline ? '' : '<div class="add-rule">' +
+  const addRule = isBaseline ? '' : '<div class="add-rule">' +
     '<button data-action="add-recurring">+ Recurring extra</button>' +
     '<button data-action="add-oneoff">+ One-off prepayment</button>' +
   '</div>';
@@ -820,35 +836,35 @@ function renderScenarios(model) {
 }
 
 function bindScenarioList() {
-  var list = $('scenario-list');
+  const list = $('scenario-list');
 
   // Structural changes rebuild the list; value edits only re-render results,
   // so typing does not steal focus from the field being typed into.
   list.addEventListener('click', function (ev) {
-    var button = ev.target.closest('button');
+    const button = ev.target.closest('button');
     if (!button) return;
-    var action = button.dataset.action;
+    const action = button.dataset.action;
     if (!action) return;
 
-    var scEl = button.closest('.scenario');
-    var sc = findScenario(scEl.dataset.sid);
+    const scEl = button.closest('.scenario');
+    const sc = findScenario(scEl.dataset.sid);
     if (!sc) return;
 
-    var isBaseline = sc.id === 'baseline';
+    const isBaseline = sc.id === 'baseline';
     if (action === 'add-recurring' && !isBaseline) sc.rules.push(defaultRule('recurring'));
     else if (action === 'add-oneoff' && !isBaseline) sc.rules.push(defaultRule('oneoff'));
     else if (action === 'remove-rule') {
-      var rid = button.closest('.rule').dataset.rid;
+      const rid = button.closest('.rule').dataset.rid;
       sc.rules = sc.rules.filter(function (r) { return r.id !== rid; });
     } else if (action === 'remove-scenario') {
       state.scenarios = state.scenarios.filter(function (s) { return s.id !== sc.id; });
       if (state.scheduleScenario === sc.id) state.scheduleScenario = 'baseline';
     } else if (action === 'duplicate') {
-      var copy = {
+      const copy = {
         id: makeId(),
         name: sc.name === 'Do nothing' ? 'Scenario ' + state.scenarios.length : sc.name + ' (copy)',
         rules: sc.rules.map(function (r) {
-          var clone = Object.assign({}, r);
+          const clone = Object.assign({}, r);
           clone.id = makeId();
           return clone;
         })
@@ -872,13 +888,13 @@ function bindScenarioList() {
   });
 
   list.addEventListener('focusout', function (ev) {
-    var el = ev.target;
+    const el = ev.target;
     if (!el.dataset || !el.dataset.field || el.value !== '') return;
-    var scEl = el.closest('.scenario');
-    var ruleEl = el.closest('.rule');
+    const scEl = el.closest('.scenario');
+    const ruleEl = el.closest('.rule');
     if (!scEl || !ruleEl) return;
-    var sc = findScenario(scEl.dataset.sid);
-    var rule = sc && findRule(sc, ruleEl.dataset.rid);
+    const sc = findScenario(scEl.dataset.sid);
+    const rule = sc && findRule(sc, ruleEl.dataset.rid);
     if (rule) restoreFieldValue(el, rule[el.dataset.field]);
   });
 }
@@ -890,10 +906,10 @@ function restoreFieldValue(el, value) {
 }
 
 function applyFieldEdit(el) {
-  var field = el.dataset.field;
+  const field = el.dataset.field;
   if (!field) return false;
-  var scEl = el.closest('.scenario');
-  var sc = findScenario(scEl.dataset.sid);
+  const scEl = el.closest('.scenario');
+  const sc = findScenario(scEl.dataset.sid);
   if (!sc) return false;
 
   if (field === 'name') {
@@ -901,9 +917,9 @@ function applyFieldEdit(el) {
     return true;
   }
 
-  var ruleEl = el.closest('.rule');
+  const ruleEl = el.closest('.rule');
   if (!ruleEl) return false;
-  var rule = findRule(sc, ruleEl.dataset.rid);
+  const rule = findRule(sc, ruleEl.dataset.rid);
   if (!rule) return false;
 
   if (el.tagName === 'SELECT') {
@@ -921,10 +937,10 @@ function applyFieldEdit(el) {
 /* ---- summary panels --------------------------------------------------- */
 
 function renderSummary(model) {
-  var contractualClose = model.contractual.error
+  const contractualClose = model.contractual.error
     ? '–' : monthLabel(model.startDate, model.contractual.lastMonth);
 
-  var derived = 'Contractual EMI <strong>' + formatPaise(model.contractualEmi) + '</strong>' +
+  let derived = 'Contractual EMI <strong>' + formatPaise(model.contractualEmi) + '</strong>' +
                 ' – closes ' + contractualClose + '.';
   if (model.paidEmi > model.contractualEmi && !model.original.error) {
     derived += ' Paying ' + formatPaise(model.paidEmi) + ' instead closes it ' +
@@ -936,6 +952,9 @@ function renderSummary(model) {
   }
 
   $('panel-current').classList.toggle('disabled', state.current.isFresh);
+  if (state.current.rate == null) {
+    $('cur-rate').placeholder = String(model.currentRate);
+  }
   if (state.current.emi == null) {
     $('cur-emi').placeholder = groupIndian(String(toRupees(model.paidEmi)));
   }
@@ -943,7 +962,7 @@ function renderSummary(model) {
   // the assumed outstanding with it.
   $('cur-outstanding').placeholder = groupIndian(String(Math.round(toRupees(model.scheduledBalance))));
 
-  var remaining = model.remainingAtCurrentEmi;
+  const remaining = model.remainingAtCurrentEmi;
   $('cur-derived').innerHTML = state.current.isFresh
     ? 'Projecting from disbursal.'
     : '<strong>' + model.asOfMonth + '</strong> EMIs paid so far. At ' +
@@ -952,8 +971,8 @@ function renderSummary(model) {
 
   // The headline sits between two full-width rules, so the rule below it has
   // to come and go with the block itself.
-  var headline = $('panel-headline');
-  var headlineRule = $('headline-rule');
+  const headline = $('panel-headline');
+  const headlineRule = $('headline-rule');
   if (state.current.isFresh) {
     headline.hidden = true;
     headlineRule.hidden = true;
@@ -962,8 +981,8 @@ function renderSummary(model) {
   headline.hidden = false;
   headlineRule.hidden = false;
 
-  var ahead = model.aheadBy;
-  var scheduled = 'The original schedule put you at ' + formatPaise(model.scheduledBalance) +
+  const ahead = model.aheadBy;
+  const scheduled = 'The original schedule put you at ' + formatPaise(model.scheduledBalance) +
                   ' after ' + model.asOfMonth + ' months.';
 
   if (model.outstandingIsAuto) {
@@ -1009,7 +1028,7 @@ function th(label, explanation) {
 }
 
 function renderComparison(model) {
-  var head = '<thead><tr>' +
+  const head = '<thead><tr>' +
     th('Scenario', 'Each payoff plan you are comparing. Everything is measured against the Do nothing baseline.') +
     th('Closes', 'The month the last instalment falls under this plan.') +
     th('Time saved', 'How much sooner the loan closes than it would if you did nothing.') +
@@ -1021,7 +1040,7 @@ function renderComparison(model) {
     '</tr></thead>';
 
   // Best value per column gets highlighted.
-  var best = { interest: Infinity, outlay: Infinity, saved: -Infinity, ratio: -Infinity };
+  const best = { interest: Infinity, outlay: Infinity, saved: -Infinity, ratio: -Infinity };
   model.results.forEach(function (res) {
     if (res.run.error || !res.delta) return;
     best.interest = Math.min(best.interest, res.run.totalInterest);
@@ -1032,17 +1051,17 @@ function renderComparison(model) {
     }
   });
 
-  var body = model.results.map(function (res, i) {
-    var name = '<td><span class="name">' +
+  const body = model.results.map(function (res, i) {
+    const name = '<td><span class="name">' +
                '<span class="swatch" style="background:' + colorFor(i) + '"></span>' +
                '<span>' + escapeHtml(res.scenario.name) + '</span></span></td>';
     if (res.run.error) {
       return '<tr>' + name + '<td colspan="7" class="bad">' + escapeHtml(res.run.error) + '</td></tr>';
     }
-    var d = res.delta || { monthsSaved: 0, interestSaved: 0, extraPaid: 0, savedPerRupee: null };
+    const d = res.delta || { monthsSaved: 0, interestSaved: 0, extraPaid: 0, savedPerRupee: null };
     // The best figure in a column gets a tight tinted block behind it rather
     // than a full-cell wash.
-    var cell = function (value, isBest, emphasis) {
+    const cell = function (value, isBest, emphasis) {
       return '<td' + (emphasis ? ' class="emphasis"' : '') + '>' +
              (isBest ? '<span class="hl">' + value + '</span>' : value) + '</td>';
     };
@@ -1065,7 +1084,7 @@ function renderComparison(model) {
 /* ---- schedule table ---------------------------------------------------- */
 
 function renderSchedulePicker(model) {
-  var sel = $('schedule-scenario');
+  const sel = $('schedule-scenario');
   sel.innerHTML = state.scenarios.map(function (sc) {
     return '<option value="' + sc.id + '"' +
            (sc.id === state.scheduleScenario ? ' selected' : '') + '>' +
@@ -1074,19 +1093,19 @@ function renderSchedulePicker(model) {
 }
 
 function renderSchedule(model) {
-  var index = 0;
-  for (var i = 0; i < state.scenarios.length; i++) {
+  let index = 0;
+  for (let i = 0; i < state.scenarios.length; i++) {
     if (state.scenarios[i].id === state.scheduleScenario) index = i;
   }
-  var res = model.results[index];
-  var table = $('schedule');
+  const res = model.results[index];
+  const table = $('schedule');
 
   if (res.run.error) {
     table.innerHTML = '<tbody><tr><td class="bad">' + escapeHtml(res.run.error) + '</td></tr></tbody>';
     return;
   }
 
-  var rows = state.scheduleView === 'monthly'
+  const rows = state.scheduleView === 'monthly'
     ? res.run.rows.map(function (row) {
         return {
           label: monthLabel(model.startDate, row.month),
@@ -1101,7 +1120,7 @@ function renderSchedule(model) {
       })
     : aggregateByYear(res.run.rows, model.startDate);
 
-  var head = '<thead><tr>' +
+  const head = '<thead><tr>' +
     th(state.scheduleView === 'monthly' ? 'Month' : 'Year', 'The period each row covers.') +
     th('Opening', 'Balance owed at the start of the period.') +
     th('Paid', 'Instalments paid during the period. The final one comes in light.') +
@@ -1112,8 +1131,8 @@ function renderSchedule(model) {
     th('Original', 'What the balance would have been at this point on the original schedule.') +
     '</tr></thead>';
 
-  var body = rows.map(function (row) {
-    var scheduled = model.original.error ? 0 : balanceAtMonth(model.original.rows, row.month);
+  const body = rows.map(function (row) {
+    const scheduled = model.original.error ? 0 : balanceAtMonth(model.original.rows, row.month);
     return '<tr>' +
       '<td>' + escapeHtml(row.label) + '</td>' +
       '<td>' + formatPaise(row.opening) + '</td>' +
@@ -1130,10 +1149,10 @@ function renderSchedule(model) {
 }
 
 function aggregateByYear(rows, startISO) {
-  var out = [];
-  var bucket = null;
+  const out = [];
+  let bucket = null;
   rows.forEach(function (row) {
-    var year = new Date(new Date(startISO + 'T00:00:00').setMonth(
+    const year = new Date(new Date(startISO + 'T00:00:00').setMonth(
       new Date(startISO + 'T00:00:00').getMonth() + row.month)).getFullYear();
     if (!bucket || bucket.year !== year) {
       bucket = {
@@ -1155,10 +1174,10 @@ function aggregateByYear(rows, startISO) {
 
 /* ---- chart -------------------------------------------------------------- */
 
-var PALETTE = [];
+let PALETTE = [];
 
 function readPalette() {
-  var styles = getComputedStyle(document.documentElement);
+  const styles = getComputedStyle(document.documentElement);
   PALETTE = ['--c1', '--c2', '--c3', '--c4', '--c5', '--c6'].map(function (name) {
     return styles.getPropertyValue(name).trim();
   });
@@ -1170,29 +1189,29 @@ function colorFor(index) {
 }
 
 function drawChart(model) {
-  var canvas = $('chart');
-  var ratio = window.devicePixelRatio || 1;
-  var cssWidth = canvas.clientWidth;
-  var cssHeight = 320;
+  const canvas = $('chart');
+  const ratio = window.devicePixelRatio || 1;
+  const cssWidth = canvas.clientWidth;
+  const cssHeight = 320;
   canvas.width = cssWidth * ratio;
   canvas.height = cssHeight * ratio;
   canvas.style.height = cssHeight + 'px';
 
-  var ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d');
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, cssWidth, cssHeight);
 
-  var styles = getComputedStyle(document.documentElement);
-  var ink = styles.getPropertyValue('--ink').trim();
-  var faint = styles.getPropertyValue('--line').trim();
+  const styles = getComputedStyle(document.documentElement);
+  const ink = styles.getPropertyValue('--ink').trim();
+  const faint = styles.getPropertyValue('--line').trim();
 
-  var pad = { top: 12, right: 12, bottom: 28, left: 68 };
-  var w = cssWidth - pad.left - pad.right;
-  var h = cssHeight - pad.top - pad.bottom;
+  const pad = { top: 12, right: 12, bottom: 28, left: 68 };
+  const w = cssWidth - pad.left - pad.right;
+  const h = cssHeight - pad.top - pad.bottom;
   if (w <= 0) return;
 
   // Curves: the original trajectory plus one per scenario.
-  var series = [];
+  const series = [];
   if (!model.original.error) {
     series.push({
       color: faint, dashed: true, label: 'Original',
@@ -1203,13 +1222,13 @@ function drawChart(model) {
   }
   model.results.forEach(function (res, i) {
     if (res.run.error) return;
-    var points = [[model.asOfMonth, model.outstanding]];
+    const points = [[model.asOfMonth, model.outstanding]];
     res.run.rows.forEach(function (r) { points.push([r.month, r.closingBalance]); });
     series.push({ color: colorFor(i), label: res.scenario.name, points: points });
   });
   if (!series.length) return;
 
-  var maxMonth = 1, maxBalance = 1;
+  let maxMonth = 1, maxBalance = 1;
   series.forEach(function (s) {
     s.points.forEach(function (p) {
       if (p[0] > maxMonth) maxMonth = p[0];
@@ -1217,17 +1236,17 @@ function drawChart(model) {
     });
   });
 
-  var x = function (month) { return pad.left + (month / maxMonth) * w; };
-  var y = function (balance) { return pad.top + h - (balance / maxBalance) * h; };
+  const x = function (month) { return pad.left + (month / maxMonth) * w; };
+  const y = function (balance) { return pad.top + h - (balance / maxBalance) * h; };
 
   // Faint horizontal gridlines, then the two axes as strong 2px rules.
   ctx.fillStyle = ink;
   ctx.font = '11px "Archivo", system-ui, sans-serif';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
-  for (var g = 0; g <= 4; g++) {
-    var value = (maxBalance / 4) * g;
-    var gy = Math.round(y(value)) + 0.5;
+  for (let g = 0; g <= 4; g++) {
+    const value = (maxBalance / 4) * g;
+    const gy = Math.round(y(value)) + 0.5;
     ctx.strokeStyle = ink;
     ctx.lineWidth = 1;
     ctx.globalAlpha = 0.15;
@@ -1251,8 +1270,8 @@ function drawChart(model) {
   // Year ticks along the bottom.
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  var yearStep = maxMonth > 180 ? 60 : maxMonth > 60 ? 24 : 12;
-  for (var m = 0; m <= maxMonth; m += yearStep) {
+  const yearStep = maxMonth > 180 ? 60 : maxMonth > 60 ? 24 : 12;
+  for (let m = 0; m <= maxMonth; m += yearStep) {
     ctx.globalAlpha = 0.55;
     ctx.fillText(monthLabel(model.startDate, m), x(m), pad.top + h + 8);
     ctx.globalAlpha = 1;
@@ -1280,7 +1299,7 @@ function drawChart(model) {
     if (s.dashed) ctx.setLineDash([5, 4]);
     ctx.beginPath();
     s.points.forEach(function (p, i) {
-      var px = x(p[0]), py = y(p[1]);
+      const px = x(p[0]), py = y(p[1]);
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     });
     ctx.stroke();
@@ -1295,7 +1314,7 @@ function drawChart(model) {
 
 /** Axis labels in lakhs and crores – full rupee figures are too wide. */
 function compactINR(paise) {
-  var rupees = toRupees(paise);
+  const rupees = toRupees(paise);
   if (rupees >= 10000000) return '₹' + (rupees / 10000000).toFixed(1) + 'Cr';
   if (rupees >= 100000) return '₹' + (rupees / 100000).toFixed(1) + 'L';
   if (rupees >= 1000) return '₹' + Math.round(rupees / 1000) + 'k';
@@ -1305,7 +1324,7 @@ function compactINR(paise) {
 /* ---- render orchestration ----------------------------------------------- */
 
 function render() {
-  var model = buildModel();
+  const model = buildModel();
   renderSummary(model);
   renderComparison(model);
   renderSchedulePicker(model);
@@ -1316,7 +1335,7 @@ function render() {
 
 /** Full rebuild, including the scenario editor markup. */
 function renderAll() {
-  var model = buildModel();
+  const model = buildModel();
   renderScenarios(model);
   renderRateChanges(model);
   renderSummary(model);
@@ -1328,17 +1347,17 @@ function renderAll() {
 
 /** Refresh the one-line summary on each scenario card without rebuilding it. */
 function updateScenarioSummaries(model) {
-  var cards = $('scenario-list').querySelectorAll('.scenario');
+  const cards = $('scenario-list').querySelectorAll('.scenario');
   Array.prototype.forEach.call(cards, function (card, i) {
-    var res = model.results[i];
+    const res = model.results[i];
     if (!res) return;
-    var el = card.querySelector('.scenario-summary');
+    const el = card.querySelector('.scenario-summary');
     if (!el) return;
     if (res.run.error) {
       el.innerHTML = '<span class="bad">' + escapeHtml(res.run.error) + '</span>';
       return;
     }
-    var text = 'Closes ' + monthLabel(model.startDate, res.run.lastMonth) +
+    let text = 'Closes ' + monthLabel(model.startDate, res.run.lastMonth) +
                ' · ' + formatPaise(res.run.totalInterest) + ' interest from here';
     if (res.delta && res.delta.monthsSaved > 0) {
       text += ' · <span class="good">' + formatMonths(res.delta.monthsSaved) + ' sooner</span>';
@@ -1377,7 +1396,7 @@ function init() {
   });
 
   window.addEventListener('resize', function () { drawChart(buildModel()); });
-  var scheme = window.matchMedia('(prefers-color-scheme: dark)');
+  const scheme = window.matchMedia('(prefers-color-scheme: dark)');
   scheme.addEventListener('change', function () {
     readPalette();
     renderAll();

@@ -97,8 +97,10 @@ be worked out from a balance alone, so it is left out rather than guessed.
 
 - The monthly rate is the yearly rate **divided by 12** (9% a year is
   0.75% a month), which is how Indian lenders do it.
-- EMIs are whole rupees, **rounded up**, so the loan finishes within its stated
-  tenure. The last instalment is smaller and clears whatever is left.
+- EMIs are whole rupees, **rounded to the nearest**, the same figure a bank
+  quotes. A whole-rupee instalment almost never divides the balance exactly, so
+  the last one clears whatever is left – it can come in lighter or heavier than
+  the rest. A loan with a stated tenure still runs exactly that many months.
 - Prepayments **shorten the tenure** by default. One-off prepayments can lower
   the EMI instead. Repeating extra payments always shorten the tenure.
 - Rate changes **keep the EMI and move the tenure** by default, which is what
