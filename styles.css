@@ -594,7 +594,69 @@ td.emphasis { font-weight: 600; }
 
 /* ---- chart ---- */
 
-canvas { display: block; width: 100%; }
+canvas { display: block; width: 100%; touch-action: none; }
+
+.chart-wrap { position: relative; }
+
+#chart-hint {
+  margin-bottom: var(--space-3);
+  font-size: 12.5px;
+}
+
+/* The readout follows the guide line, not the cursor, so it never sits under
+   the pointer or covers the point being read. */
+.readout {
+  position: absolute;
+  top: 0;
+  z-index: 3;
+  min-width: 190px;
+  max-width: 260px;
+  padding: 10px var(--space-3) var(--space-3);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-text);
+  pointer-events: none;
+}
+
+.readout-month {
+  margin-bottom: 7px;
+  padding-bottom: 6px;
+  font-weight: var(--font-heading-weight);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.readout-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  color: var(--ink-70);
+}
+
+/* The line nearest the pointer is the one being asked about. */
+.readout-row.near { color: var(--color-text); font-weight: 600; }
+
+.readout-row .swatch { width: 12px; height: 2px; flex-shrink: 0; align-self: center; }
+.readout-row .swatch.dashed {
+  height: 0;
+  background: none;
+  border-top: 1.5px dashed color-mix(in srgb, var(--color-text) 45%, transparent);
+}
+.readout-row .who { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.readout-row .what { font-variant-numeric: tabular-nums; }
+.readout-row .what.done { color: var(--ink-55); }
+
+.readout-pinned {
+  margin-top: 7px;
+  padding-top: 6px;
+  font-size: 11px;
+  color: var(--ink-55);
+  border-top: 1px solid var(--color-divider);
+}
 
 .legend {
   display: flex;

@@ -140,7 +140,11 @@
 
   <section class="section">
     <h2>Balance over time</h2>
-    <canvas id="chart"></canvas>
+    <p class="muted" id="chart-hint">Move across the chart to read every plan at that month. Click to pin it.</p>
+    <div class="chart-wrap">
+      <canvas id="chart"></canvas>
+      <div id="chart-readout" class="readout" hidden></div>
+    </div>
     <div id="chart-legend" class="legend"></div>
   </section>
 

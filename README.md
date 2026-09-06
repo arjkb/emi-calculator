@@ -68,6 +68,9 @@ and one-off prepayments (which either shorten the tenure or lower the EMI).
 Copy a scenario and change one number to compare ₹5k against ₹10k against ₹15k.
 The baseline takes no extra payments, because it sets what "saved" means.
 
+The chart is scrubbable: move across it for a guide line and every plan's
+balance at that month, and click to pin it.
+
 ## Reading the table
 
 Two columns are easy to misread.

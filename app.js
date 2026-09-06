@@ -1230,6 +1230,13 @@ function colorFor(index) {
   return PALETTE[index % PALETTE.length];
 }
 
+/* Geometry from the last draw. The pointer handlers use it to turn a position
+   into a month without recomputing the chart. */
+let chartView = null;
+let scrubMonth = null;   // the month the guide line sits on, null when idle
+let scrubNear = -1;      // index of the series the pointer is closest to
+let scrubPinned = false; // a click leaves the guide in place
+
 function drawChart(model) {
   const canvas = $('chart');
   const ratio = window.devicePixelRatio || 1;
@@ -1352,6 +1359,131 @@ function drawChart(model) {
     return '<span class="legend-item"><span class="swatch' + (s.dashed ? ' dashed' : '') +
            '" style="background:' + s.color + '"></span>' + escapeHtml(s.label) + '</span>';
   }).join('');
+
+  chartView = { series: series, x: x, y: y, pad: pad, w: w, h: h,
+                maxMonth: maxMonth, ink: ink, startDate: model.startDate,
+                // Scrubbing repaints from this model instead of re-simulating
+                // every scenario on each pointer move.
+                model: model };
+
+  // A pinned month can fall outside the chart after an edit shortens it.
+  if (scrubMonth != null && scrubMonth > maxMonth) scrubMonth = maxMonth;
+  drawScrub(ctx);
+}
+
+/** Balance on one series at an exact month; null before it starts, 0 once closed. */
+function seriesValueAt(s, month) {
+  if (!s.index) {
+    s.index = {};
+    s.points.forEach(function (p) { s.index[p[0]] = p[1]; });
+  }
+  if (Object.prototype.hasOwnProperty.call(s.index, month)) return s.index[month];
+  if (month < s.points[0][0]) return null;
+  return month > s.points[s.points.length - 1][0] ? 0 : null;
+}
+
+/** The guide line, a dot on every path it crosses, and the readout panel. */
+function drawScrub(ctx) {
+  const readout = $('chart-readout');
+  const view = chartView;
+  if (!view || scrubMonth == null) {
+    readout.hidden = true;
+    return;
+  }
+
+  const px = view.x(scrubMonth);
+  ctx.save();
+  ctx.strokeStyle = scrubPinned ? getComputedStyle(document.documentElement)
+                                    .getPropertyValue('--color-accent').trim() : view.ink;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = scrubPinned ? 0.9 : 0.55;
+  ctx.beginPath();
+  ctx.moveTo(Math.round(px) + 0.5, view.pad.top);
+  ctx.lineTo(Math.round(px) + 0.5, view.pad.top + view.h);
+  ctx.stroke();
+  ctx.restore();
+
+  const rows = [];
+  view.series.forEach(function (s, i) {
+    const value = seriesValueAt(s, scrubMonth);
+    if (value == null) return;
+    const py = view.y(value);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(px, py, i === scrubNear ? 5 : 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = s.color;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = getComputedStyle(document.documentElement)
+                        .getPropertyValue('--color-bg').trim();
+    ctx.stroke();
+    ctx.restore();
+    rows.push('<div class="readout-row' + (i === scrubNear ? ' near' : '') + '">' +
+      '<span class="swatch' + (s.dashed ? ' dashed' : '') + '" style="background:' + s.color + '"></span>' +
+      '<span class="who">' + escapeHtml(s.label) + '</span>' +
+      '<span class="what' + (value === 0 ? ' done' : '') + '">' +
+      (value === 0 ? 'cleared' : formatPaise(value)) + '</span></div>');
+  });
+
+  readout.innerHTML =
+    '<div class="readout-month">' + escapeHtml(monthLabel(view.startDate, scrubMonth)) + '</div>' +
+    (rows.length ? rows.join('') : '<div class="readout-row">Nothing running yet</div>') +
+    (scrubPinned ? '<div class="readout-pinned">Pinned – click again to release</div>' : '');
+  readout.hidden = false;
+
+  // Flip to the left of the guide when it would otherwise run off the edge.
+  const width = readout.offsetWidth || 200;
+  const right = view.pad.left + view.w;
+  readout.style.left = (px + 14 + width > right ? Math.max(0, px - 14 - width) : px + 14) + 'px';
+}
+
+/** Turn a pointer position into a month and the nearest path, then repaint. */
+function scrubTo(ev) {
+  const view = chartView;
+  if (!view) return;
+  const canvas = $('chart');
+  const rect = canvas.getBoundingClientRect();
+  const px = ev.clientX - rect.left;
+  const py = ev.clientY - rect.top;
+
+  const span = view.w / view.maxMonth;
+  const month = Math.max(0, Math.min(view.maxMonth, Math.round((px - view.pad.left) / span)));
+
+  // The path closest to the pointer is the one being asked about.
+  let near = -1, best = Infinity;
+  view.series.forEach(function (s, i) {
+    const value = seriesValueAt(s, month);
+    if (value == null) return;
+    const d = Math.abs(view.y(value) - py);
+    if (d < best) { best = d; near = i; }
+  });
+
+  scrubMonth = month;
+  scrubNear = near;
+  drawChart(chartView.model);
+}
+
+function bindChart() {
+  const canvas = $('chart');
+
+  canvas.addEventListener('pointermove', function (ev) {
+    if (scrubPinned) return;
+    scrubTo(ev);
+  });
+
+  canvas.addEventListener('pointerleave', function () {
+    if (scrubPinned) return;
+    scrubMonth = null;
+    scrubNear = -1;
+    drawChart(chartView.model);
+  });
+
+  // A pin stays after the pointer leaves, so the figures can be read against
+  // the tables below.
+  canvas.addEventListener('pointerdown', function (ev) {
+    scrubPinned = !scrubPinned;
+    if (scrubPinned) scrubTo(ev); else { scrubMonth = null; scrubNear = -1; drawChart(chartView.model); }
+  });
 }
 
 /** Axis labels in lakhs and crores – full rupee figures are too wide. */
@@ -1414,6 +1546,7 @@ function init() {
   bindInputs();
   bindScenarioList();
   bindRateChanges();
+  bindChart();
 
   // A worked example beats an empty comparison table on first load.
   state.scenarios.push({
