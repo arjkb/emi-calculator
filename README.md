@@ -45,7 +45,7 @@ python3 -m http.server 8770 --bind 127.0.0.1
 
 **Original loan.** Amount, rate, tenure and start date. The app works out the
 contractual EMI. *EMI you actually paid* is a separate box, in case you rounded
-₹43,392 up to ₹45,000 from the start.
+₹43,391 up to ₹45,000 from the start.
 
 **Where the loan is now.** Today's date and your outstanding balance. Leave the
 balance blank and the app assumes you are exactly on schedule; the grey text in
@@ -140,7 +140,7 @@ Try it in the console:
 
 ```js
 const P = emi.toPaise(5000000);
-const e = emi.emiFor(P, 8.5/12/100, 240);      // 4339200 paise, or ₹43,392
+const e = emi.emiFor(P, 8.5/12/100, 240);      // 4339100 paise, or ₹43,391
 const s = emi.buildSchedule({ balance: P, annualRate: 8.5, emi: e, startMonth: 0 });
 s.months;                                       // 240
 s.rows[s.rows.length - 1].closingBalance;       // 0
