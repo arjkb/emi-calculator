@@ -108,6 +108,19 @@ be worked out from a balance alone, so it is left out rather than guessed.
 - Money is stored as whole paise. Over 240 to 360 rows, decimal drift would
   show up. Here every schedule ends at exactly zero.
 
+Two things it does not model:
+
+- **Only the month of a date counts, not the day.** Elapsed months are the
+  difference in calendar months, so a loan disbursed on the 30th and checked on
+  the 1st already counts one EMI paid. If your EMI falls late in the month the
+  count can be one high, which moves the *ahead of schedule* figure by roughly
+  one instalment. It does not affect the projection itself – that starts from
+  the outstanding balance you enter.
+- **Total interest will not match a bank calculator exactly.** Those quote
+  `EMI x months - principal`, which assumes every instalment is identical. The
+  last one is not, so this app is about a hundred rupees off them on a 20-year
+  loan, in the direction of being right.
+
 ## Files
 
 | File | |
