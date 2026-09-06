@@ -491,6 +491,24 @@ function buildModel() {
     return { kind: 'rate', id: rc.id, month: rc.month, rate: rc.rate, mode: rc.mode };
   }), asOfMonth, MAX_MONTHS);
 
+  // The loan above closes on its stated end date, so the projections must
+  // too. Otherwise the same loan shows two different end dates.
+  //
+  // Rounding pulls them apart. A whole-rupee EMI leaves about ₹100 unpaid,
+  // which is enough to need a 241st month on a 240-month loan. Capping the
+  // term ends the loan on time and lets the last instalment cover the rest,
+  // the way a bank does.
+  //
+  // Only cap a loan that was going to finish on time anyway. Skip it when
+  // the loan really does need longer: the balance is behind schedule, the
+  // EMI is too small, or a rate change is due – a rate change is meant to
+  // move the end date.
+  const remainingTerm = tenure - asOfMonth;
+  const naturalMonths = monthsFor(outstanding, monthlyRate(currentRate), currentEmi);
+  const cappedTerm = (!rateEvents.length && remainingTerm > 0 &&
+                      naturalMonths !== Infinity && naturalMonths <= remainingTerm + 1)
+    ? remainingTerm : null;
+
   const results = state.scenarios.map(function (sc) {
     const events = expandRules(rulesToPaise(sc.rules), asOfMonth, MAX_MONTHS).concat(rateEvents);
     const run = buildSchedule({
@@ -498,6 +516,7 @@ function buildModel() {
       annualRate: currentRate,
       emi: currentEmi,
       startMonth: asOfMonth,
+      termMonths: cappedTerm,
       events: events
     });
     return { scenario: sc, run: run };
