@@ -17,6 +17,9 @@
   --color-text: #201e1d;
   --color-accent: #ec3013;
   --color-divider: color-mix(in srgb, #201e1d 40%, transparent);
+  /* The edge of a control has to reach 3:1; a decorative rule between table
+     rows does not. Keeping them apart is what lets the dividers stay soft. */
+  --color-border: color-mix(in srgb, #201e1d 55%, transparent);
 
   --color-neutral-600: #7d7979;
   --color-neutral-700: #605d5d;
@@ -25,9 +28,11 @@
   --color-accent-700: #ae1800;
   --color-accent-800: #7c1405;
 
-  /* Text at reduced strength, used for labels, help text and axis ticks. */
+  /* Text at reduced strength, used for labels, help text and axis ticks.
+     --ink-65 is as light as body text can go and still clear 4.5:1 on both
+     the page ground and the card surface. */
   --ink-70: color-mix(in srgb, var(--color-text) 70%, transparent);
-  --ink-55: color-mix(in srgb, var(--color-text) 55%, transparent);
+  --ink-65: color-mix(in srgb, var(--color-text) 65%, transparent);
   --ink-15: color-mix(in srgb, var(--color-text) 15%, transparent);
 
   --font-heading-weight: 800;
@@ -42,14 +47,17 @@
 
   --radius-md: 0px;
 
-  /* Chart and swatch series. Grey for the baseline, then accent, ink and the
-     deep accent steps – the mono palette the system calls for. */
+  /* Chart and swatch series: grey for the baseline, then the accent and ink
+     steps. Ordered so consecutive lines differ in lightness as well as hue –
+     the old grey-then-red pairing measured 1.02:1 and read as one line to
+     anyone with a colour vision deficiency. Each line also carries its own
+     dash pattern, so hue is never the only cue. */
   --c1: #7d7979;
-  --c2: #ec3013;
-  --c3: #201e1d;
+  --c2: #7c1405;
+  --c3: #ec3013;
   --c4: #ae1800;
-  --c5: #605d5d;
-  --c6: #7c1405;
+  --c5: #201e1d;
+  --c6: #605d5d;
 
   /* Aliases for the canvas drawing code. Kept as plain hex, not color-mix:
      a canvas strokeStyle has to parse these directly. */
@@ -113,7 +121,7 @@ h2 {
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--ink-55);
+  color: var(--ink-65);
   margin: 0 0 18px;
 }
 
@@ -122,7 +130,7 @@ h3 {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--ink-55);
+  color: var(--ink-65);
   margin: 0 0 6px;
 }
 
@@ -159,14 +167,14 @@ label {
    01/06/2021 for one person and 06/01/2021 for another. The label repeats the
    date in a form that reads the same for everyone. */
 .hint {
-  color: var(--ink-55);
+  color: var(--ink-65);
   letter-spacing: 0.02em;
 }
 
 small {
   display: block;
   font-size: 12.5px;
-  color: var(--ink-55);
+  color: var(--ink-65);
   line-height: 1.5;
   margin-top: 6px;
 }
@@ -183,7 +191,7 @@ select {
   color: var(--color-text);
   caret-color: var(--color-accent);
   background: var(--color-surface);
-  border: 1px solid var(--color-divider);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
 
@@ -217,7 +225,7 @@ input:focus-visible, select:focus-visible {
 
 .unit {
   font-size: 13px;
-  color: var(--ink-55);
+  color: var(--ink-65);
 }
 
 label.checkbox {
@@ -261,7 +269,7 @@ button {
   font-size: 13px;
   color: var(--color-text);
   background: transparent;
-  border: 1px solid var(--color-divider);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 7px 14px;
   cursor: pointer;
@@ -286,7 +294,7 @@ button.primary:active { background: var(--color-accent-700); }
 button.icon {
   border: none;
   background: none;
-  color: var(--color-accent);
+  color: var(--color-accent-700);
   font-weight: var(--font-heading-weight);
   font-size: 16px;
   line-height: 1;
@@ -349,7 +357,8 @@ button.icon:hover { background: color-mix(in srgb, var(--color-accent) 10%, tran
 
 .scenario-name:hover { border-color: transparent; border-bottom-color: var(--color-divider); }
 .scenario-name:focus-visible {
-  outline: none;
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
   border-bottom-color: var(--color-accent);
 }
 
@@ -374,7 +383,7 @@ button.icon:hover { background: color-mix(in srgb, var(--color-accent) 10%, tran
   margin-top: 10px;
   margin-bottom: 0;
   font-size: 13px;
-  color: var(--ink-55);
+  color: var(--ink-65);
 }
 
 .swatch {
@@ -438,7 +447,7 @@ button.icon:hover { background: color-mix(in srgb, var(--color-accent) 10%, tran
 
 .rate-changes .muted {
   font-size: 12.5px;
-  color: var(--ink-55);
+  color: var(--ink-65);
   margin-bottom: var(--space-3);
 }
 
@@ -475,7 +484,7 @@ thead th {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  color: var(--ink-65);
   padding: var(--space-2);
   border-bottom: 2px solid var(--color-divider);
   white-space: nowrap;
@@ -519,6 +528,8 @@ th[data-tip]:hover, th[data-tip]:focus-visible {
 
 /* The bubble drops below the heading, so the scroll container that holds
    wide tables never clips it. */
+body.tips-off th[data-tip]::after { content: none !important; }
+
 th[data-tip]:hover::after,
 th[data-tip]:focus-visible::after {
   content: attr(data-tip);
@@ -551,6 +562,20 @@ thead th:first-child[data-tip]:hover::after,
 thead th:first-child[data-tip]:focus-visible::after {
   right: auto;
   left: var(--space-2);
+}
+
+/* Row headers carry the scenario name and the period label. They are headers
+   for assistive tech, but they should read as ordinary cells. */
+tbody th {
+  padding: 10px var(--space-2);
+  border-bottom: 1px solid var(--color-divider);
+  text-align: left;
+  font-weight: inherit;
+  font-size: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  color: inherit;
+  white-space: nowrap;
 }
 
 td {
@@ -589,12 +614,20 @@ td .name .swatch { width: 8px; height: 8px; }
 }
 
 td.emphasis { font-weight: 600; }
-#schedule .dim { color: var(--ink-55); }
+#schedule .dim { color: var(--ink-65); }
 #schedule .strong { font-weight: 600; }
 
 /* ---- chart ---- */
 
 canvas { display: block; width: 100%; touch-action: none; }
+
+/* The chart is focusable so it can be scrubbed by keyboard; it needs to show
+   that as plainly as any input does. */
+canvas:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* Legend and readout keys are drawn as lines, not blocks, so each one shows
+   its dash pattern and can be matched to the chart without relying on hue. */
+.swatch-line { flex: none; overflow: visible; }
 
 .chart-wrap { position: relative; }
 
@@ -640,21 +673,15 @@ canvas { display: block; width: 100%; touch-action: none; }
 /* The line nearest the pointer is the one being asked about. */
 .readout-row.near { color: var(--color-text); font-weight: 600; }
 
-.readout-row .swatch { width: 12px; height: 2px; flex-shrink: 0; align-self: center; }
-.readout-row .swatch.dashed {
-  height: 0;
-  background: none;
-  border-top: 1.5px dashed color-mix(in srgb, var(--color-text) 45%, transparent);
-}
 .readout-row .who { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .readout-row .what { font-variant-numeric: tabular-nums; }
-.readout-row .what.done { color: var(--ink-55); }
+.readout-row .what.done { color: var(--ink-65); }
 
 .readout-pinned {
   margin-top: 7px;
   padding-top: 6px;
   font-size: 11px;
-  color: var(--ink-55);
+  color: var(--ink-65);
   border-top: 1px solid var(--color-divider);
 }
 
@@ -668,14 +695,6 @@ canvas { display: block; width: 100%; touch-action: none; }
 }
 
 .legend-item { display: flex; align-items: center; gap: 7px; }
-
-.legend-item .swatch { width: 16px; height: 2px; }
-
-.legend-item .swatch.dashed {
-  height: 0;
-  background: none;
-  border-top: 1.5px dashed color-mix(in srgb, var(--color-text) 45%, transparent);
-}
 
 /* ---- schedule controls ---- */
 
@@ -736,7 +755,7 @@ canvas { display: block; width: 100%; touch-action: none; }
 .page-footer {
   margin-top: 20px;
   font-size: 12.5px;
-  color: var(--ink-55);
+  color: var(--ink-65);
   line-height: 1.6;
 }
 

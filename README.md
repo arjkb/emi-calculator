@@ -177,6 +177,23 @@ looping forever. Runs stop at 1200 months. A prepayment bigger than the balance
 is cut down to what is left, since the last of a repeating series usually
 overshoots.
 
+## Accessibility
+
+Built to WCAG 2.2 Level AA.
+
+- Every control has a name, including the ones inside a scenario rule, which
+  read as a sentence and so have no visible label of their own.
+- The chart can be read by keyboard: focus it, then arrow keys move a guide
+  line a month at a time, PageUp and PageDown a year, Home and End to either
+  end. Enter pins the guide, Escape clears it. Each move is announced.
+- Chart lines differ by dash pattern as well as colour, so they can be told
+  apart without seeing hue.
+- Results recalculate as you type, and a status region says what changed.
+- All text meets 4.5:1 and all control edges 3:1.
+
+Not covered: dark mode, AAA contrast, and a real screen-reader pass, which
+needs a person rather than a checker.
+
 ## Not built yet
 
 Flat rate comparison, APR including fees and GST, pre-EMI interest on

@@ -573,6 +573,10 @@ function buildModel() {
 // Fields holding rupee amounts, which get live comma grouping.
 const AMOUNT_FIELDS = ['orig-principal', 'orig-emi', 'cur-outstanding', 'cur-emi'];
 
+// The inputs inside #panel-current .fields, switched off for a brand-new loan.
+// The rate changes below them sit outside .fields and stay live.
+const CURRENT_FIELDS = ['cur-date', 'cur-outstanding', 'cur-rate', 'cur-emi'];
+
 // A number input turns anything that is not a valid number into an empty
 // string: "5 ", " 5", "5." and "5a" all read back as "". Treating that as 0
 // would quietly recalculate the loan at 0% a year, or at a zero tenure. So on
@@ -703,19 +707,25 @@ function escapeHtml(s) {
   });
 }
 
-function num(value, field, cls) {
+// Rule rows read as a sentence – "Pay an extra [5,000] every [1] month(s)" –
+// so the controls have no visible label of their own. Each one carries an
+// aria-label instead, or a screen reader announces three anonymous fields.
+
+function num(value, field, label, cls) {
   return '<input class="' + (cls || 'num') + '" type="number" data-field="' + field +
-         '" value="' + escapeHtml(value) + '">';
+         '" aria-label="' + escapeHtml(label) + '"' +
+         ' value="' + escapeHtml(value) + '">';
 }
 
 /** Rupee input inside a rule row – text, so it can carry commas as you type. */
-function money(value, field) {
+function money(value, field, label) {
   return '<input class="num wide money" type="text" inputmode="numeric" autocomplete="off"' +
-         ' data-field="' + field + '" value="' + escapeHtml(groupIndian(String(value))) + '">';
+         ' data-field="' + field + '" aria-label="' + escapeHtml(label) + '"' +
+         ' value="' + escapeHtml(groupIndian(String(value))) + '">';
 }
 
-function select(value, field, options) {
-  let html = '<select data-field="' + field + '">';
+function select(value, field, label, options) {
+  let html = '<select data-field="' + field + '" aria-label="' + escapeHtml(label) + '">';
   options.forEach(function (opt) {
     html += '<option value="' + opt[0] + '"' + (opt[0] === value ? ' selected' : '') +
             '>' + escapeHtml(opt[1]) + '</option>';
@@ -723,51 +733,70 @@ function select(value, field, options) {
   return html + '</select>';
 }
 
+/**
+ * The × button. Its name has to be the aria-label: for a button the content
+ * wins over `title`, so the glyph alone would announce as "times". The glyph
+ * is hidden from the accessibility tree and `title` stays for the mouse.
+ */
+function removeButton(action, label) {
+  return '<button class="icon" data-action="' + action + '"' +
+         ' aria-label="' + escapeHtml(label) + '" title="' + escapeHtml(label) + '">' +
+         '<span aria-hidden="true">&times;</span></button>';
+}
+
 function ruleHtml(rule, index) {
   let body = '';
+  let kind;
 
   if (rule.kind === 'recurring') {
+    kind = 'Recurring extra payment';
     body =
-      'Pay an extra ' + money(rule.amount, 'amount') +
-      ' every ' + num(rule.everyK, 'everyK') + ' month(s),' +
-      ' starting month ' + num(rule.startMonth, 'startMonth') + ', ' +
-      select(rule.endType, 'endType', [
+      'Pay an extra ' + money(rule.amount, 'amount', 'Extra amount in rupees') +
+      ' every ' + num(rule.everyK, 'everyK', 'Pay every how many months') + ' month(s),' +
+      ' starting month ' + num(rule.startMonth, 'startMonth', 'Starting month') + ', ' +
+      select(rule.endType, 'endType', 'When the extra payments stop', [
         ['forever', 'until the loan closes'],
         ['count', 'for a number of payments'],
         ['until', 'until a given month']
       ]);
     if (rule.endType === 'count') {
-      body += ' ' + num(rule.endValue, 'endValue') + ' payment(s)';
+      body += ' ' + num(rule.endValue, 'endValue', 'Number of payments') + ' payment(s)';
     } else if (rule.endType === 'until') {
-      body += ' month ' + num(rule.endValue, 'endValue');
+      body += ' month ' + num(rule.endValue, 'endValue', 'Last month');
     }
   } else {
+    kind = 'One-off prepayment';
     body =
-      'Prepay ' + money(rule.amount, 'amount') +
-      ' in month ' + num(rule.month, 'month') + ', ' +
-      select(rule.mode, 'mode', [
+      'Prepay ' + money(rule.amount, 'amount', 'Prepayment amount in rupees') +
+      ' in month ' + num(rule.month, 'month', 'Month of the prepayment') + ', ' +
+      select(rule.mode, 'mode', 'What the prepayment reduces', [
         ['tenure', 'shortening the tenure'],
         ['emi', 'lowering the EMI']
       ]);
   }
 
-  return '<li class="rule" data-rid="' + rule.id + '">' +
+  // A scenario can hold several rules, so the field names repeat. Grouping each
+  // row under its kind is what tells them apart.
+  return '<li class="rule" data-rid="' + rule.id + '" role="group"' +
+    ' aria-label="' + escapeHtml(kind + ' ' + (index + 1)) + '">' +
     '<div class="rule-body">' + body + '</div>' +
-    '<button class="icon" data-action="remove-rule" title="Remove this rule">&times;</button>' +
+    removeButton('remove-rule', 'Remove this ' + kind.toLowerCase()) +
     '</li>';
 }
 
-function rateChangeHtml(rc) {
-  return '<li class="rule" data-rid="' + rc.id + '">' +
+function rateChangeHtml(rc, index) {
+  return '<li class="rule" data-rid="' + rc.id + '" role="group"' +
+    ' aria-label="Rate change ' + (index + 1) + '">' +
     '<div class="rule-body">' +
-      'Rate changes to ' + num(rc.rate, 'rate') + '% p.a. in month ' +
-      num(rc.month, 'month') + ', ' +
-      select(rc.mode, 'mode', [
+      'Rate changes to ' + num(rc.rate, 'rate', 'New rate, percent a year') +
+      '% p.a. in month ' +
+      num(rc.month, 'month', 'Month the rate changes') + ', ' +
+      select(rc.mode, 'mode', 'How the rate change is applied', [
         ['keep', 'keeping the EMI (tenure moves)'],
         ['recompute', 'recomputing the EMI (tenure holds)']
       ]) +
     '</div>' +
-    '<button class="icon" data-action="remove-rate" title="Remove this rate change">&times;</button>' +
+    removeButton('remove-rate', 'Remove this rate change') +
   '</li>';
 }
 
@@ -840,7 +869,8 @@ function scenarioHtml(sc, model, index) {
   }
 
   const rules = sc.rules.length
-    ? '<ul class="rules">' + sc.rules.map(ruleHtml).join('') + '</ul>'
+    ? '<ul class="rules" aria-label="Extra payments in ' + escapeHtml(sc.name) + '">' +
+      sc.rules.map(ruleHtml).join('') + '</ul>'
     : '<p class="muted">No extra payments – the loan carrying on exactly as it is. ' +
       'Every other scenario is measured against this one.</p>';
 
@@ -852,12 +882,14 @@ function scenarioHtml(sc, model, index) {
     '<button data-action="add-oneoff">+ One-off prepayment</button>' +
   '</div>';
 
-  return '<article class="scenario" data-sid="' + sc.id + '">' +
+  return '<article class="scenario" data-sid="' + sc.id + '"' +
+    ' aria-label="' + escapeHtml(sc.name) + '">' +
     '<header>' +
-      '<span class="swatch" style="background:' + colorFor(index) + '"></span>' +
+      '<span class="swatch" aria-hidden="true" style="background:' + colorFor(index) + '"></span>' +
       (isBaseline
         ? '<strong>' + escapeHtml(sc.name) + '</strong>'
-        : '<input class="scenario-name" data-field="name" value="' + escapeHtml(sc.name) + '">') +
+        : '<input class="scenario-name" data-field="name" aria-label="Scenario name"' +
+          ' value="' + escapeHtml(sc.name) + '">') +
       '<span class="spacer"></span>' +
       '<button data-action="duplicate">Duplicate</button>' +
       (isBaseline ? '' : '<button data-action="remove-scenario">Remove</button>') +
@@ -993,7 +1025,11 @@ function renderSummary(model) {
   $('orig-start-shown').textContent = formatDMmmY(state.original.startDate);
   $('cur-date-shown').textContent = formatDMmmY(state.current.asOfDate);
 
+  // Greying the panel is not enough on its own: without the disabled property
+  // a keyboard user tabs straight into fields that look inert and edits values
+  // the model throws away.
   $('panel-current').classList.toggle('disabled', state.current.isFresh);
+  CURRENT_FIELDS.forEach(function (id) { $(id).disabled = state.current.isFresh; });
   if (state.current.rate == null) {
     $('cur-rate').placeholder = String(model.currentRate);
   }
@@ -1012,15 +1048,18 @@ function renderSummary(model) {
       '<strong>' + formatMonths(remaining) + '</strong> more to clear.';
 
   // The headline sits between two full-width rules, so the rule below it has
-  // to come and go with the block itself.
+  // to come and go with the block itself. The wrapper carries `hidden`, not the
+  // headline: a live region has to stay in the accessibility tree, or a change
+  // to its text has nothing to announce from.
   const headline = $('panel-headline');
+  const headlineWrap = $('panel-headline-wrap');
   const headlineRule = $('headline-rule');
   if (state.current.isFresh) {
-    headline.hidden = true;
+    headlineWrap.hidden = true;
     headlineRule.hidden = true;
     return;
   }
-  headline.hidden = false;
+  headlineWrap.hidden = false;
   headlineRule.hidden = false;
 
   const ahead = model.aheadBy;
@@ -1063,7 +1102,7 @@ function renderSummary(model) {
  * a screen reader reads the visually hidden copy.
  */
 function th(label, explanation) {
-  return '<th tabindex="0" data-tip="' + escapeHtml(explanation) + '">' +
+  return '<th scope="col" tabindex="0" data-tip="' + escapeHtml(explanation) + '">' +
          escapeHtml(label) +
          '<span class="sr-only">. ' + escapeHtml(explanation) + '</span>' +
          '</th>';
@@ -1094,9 +1133,9 @@ function renderComparison(model) {
   });
 
   const body = model.results.map(function (res, i) {
-    const name = '<td><span class="name">' +
-               '<span class="swatch" style="background:' + colorFor(i) + '"></span>' +
-               '<span>' + escapeHtml(res.scenario.name) + '</span></span></td>';
+    const name = '<th scope="row"><span class="name">' +
+               '<span class="swatch" aria-hidden="true" style="background:' + colorFor(i) + '"></span>' +
+               '<span>' + escapeHtml(res.scenario.name) + '</span></span></th>';
     if (res.run.error) {
       return '<tr>' + name + '<td colspan="7" class="bad">' + escapeHtml(res.run.error) + '</td></tr>';
     }
@@ -1176,7 +1215,7 @@ function renderSchedule(model) {
   const body = rows.map(function (row) {
     const scheduled = model.original.error ? 0 : balanceAtMonth(model.original.rows, row.month);
     return '<tr>' +
-      '<td>' + escapeHtml(row.label) + '</td>' +
+      '<th scope="row">' + escapeHtml(row.label) + '</th>' +
       '<td>' + formatPaise(row.opening) + '</td>' +
       '<td>' + formatPaise(row.emi) + '</td>' +
       '<td>' + formatPaise(row.interest) + '</td>' +
@@ -1230,6 +1269,34 @@ function colorFor(index) {
   return PALETTE[index % PALETTE.length];
 }
 
+// Each line gets its own dash pattern as well as its own colour. Two of the
+// series are within 1.1:1 of each other in luminance, so to anyone with a
+// colour vision deficiency hue alone does not tell them apart.
+const DASHES = [[], [7, 4], [2, 3], [11, 4, 2, 4], [1, 3], [14, 5]];
+const DASH_ORIGINAL = [4, 4];
+
+function dashFor(index) {
+  return DASHES[index % DASHES.length];
+}
+
+/** A legend or readout swatch drawn as a line, so it carries the dash too. */
+function lineSwatch(s) {
+  const dash = s.dash && s.dash.length ? ' stroke-dasharray="' + s.dash.join(' ') + '"' : '';
+  return '<svg class="swatch-line" width="20" height="8" viewBox="0 0 20 8" aria-hidden="true" focusable="false">' +
+         '<line x1="0" y1="4" x2="20" y2="4" stroke="' + escapeHtml(s.color) + '"' +
+         ' stroke-width="' + (s.dashed ? 1.5 : 2.25) + '"' + dash + '/></svg>';
+}
+
+/** The sentence that stands in for the chart for anyone who cannot see it. */
+function chartSummary(model, series) {
+  const parts = series.map(function (s) {
+    const last = s.points[s.points.length - 1];
+    return s.label + ' ends ' + monthLabel(model.startDate, last[0]);
+  });
+  return 'Outstanding balance over time, ' + series.length + ' lines. ' +
+         parts.join('. ') + '. Use the arrow keys to read the balances month by month.';
+}
+
 /* Geometry from the last draw. The pointer handlers use it to turn a position
    into a month without recomputing the chart. */
 let chartView = null;
@@ -1263,7 +1330,7 @@ function drawChart(model) {
   const series = [];
   if (!model.original.error) {
     series.push({
-      color: faint, dashed: true, label: 'Original',
+      color: faint, dash: DASH_ORIGINAL, dashed: true, label: 'Original',
       points: model.original.rows.map(function (r) {
         return [r.month, r.closingBalance];
       })
@@ -1273,7 +1340,7 @@ function drawChart(model) {
     if (res.run.error) return;
     const points = [[model.asOfMonth, model.outstanding]];
     res.run.rows.forEach(function (r) { points.push([r.month, r.closingBalance]); });
-    series.push({ color: colorFor(i), label: res.scenario.name, points: points });
+    series.push({ color: colorFor(i), dash: dashFor(i), label: res.scenario.name, points: points });
   });
   if (!series.length) return;
 
@@ -1303,7 +1370,7 @@ function drawChart(model) {
     ctx.moveTo(pad.left, gy);
     ctx.lineTo(pad.left + w, gy);
     ctx.stroke();
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = 0.65;
     ctx.fillText(compactINR(value), pad.left - 8, gy);
     ctx.globalAlpha = 1;
   }
@@ -1321,7 +1388,7 @@ function drawChart(model) {
   ctx.textBaseline = 'top';
   const yearStep = maxMonth > 180 ? 60 : maxMonth > 60 ? 24 : 12;
   for (let m = 0; m <= maxMonth; m += yearStep) {
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = 0.65;
     ctx.fillText(monthLabel(model.startDate, m), x(m), pad.top + h + 8);
     ctx.globalAlpha = 1;
   }
@@ -1345,7 +1412,7 @@ function drawChart(model) {
     ctx.save();
     ctx.strokeStyle = s.color;
     ctx.lineWidth = s.dashed ? 1.5 : 2.25;
-    if (s.dashed) ctx.setLineDash([5, 4]);
+    if (s.dash.length) ctx.setLineDash(s.dash);
     ctx.beginPath();
     s.points.forEach(function (p, i) {
       const px = x(p[0]), py = y(p[1]);
@@ -1356,9 +1423,11 @@ function drawChart(model) {
   });
 
   $('chart-legend').innerHTML = series.map(function (s) {
-    return '<span class="legend-item"><span class="swatch' + (s.dashed ? ' dashed' : '') +
-           '" style="background:' + s.color + '"></span>' + escapeHtml(s.label) + '</span>';
+    return '<span class="legend-item">' + lineSwatch(s) + escapeHtml(s.label) + '</span>';
   }).join('');
+
+  // The chart itself is a picture. This is the sentence that stands in for it.
+  canvas.setAttribute('aria-label', chartSummary(model, series));
 
   chartView = { series: series, x: x, y: y, pad: pad, w: w, h: h,
                 maxMonth: maxMonth, ink: ink, startDate: model.startDate,
@@ -1404,6 +1473,7 @@ function drawScrub(ctx) {
   ctx.restore();
 
   const rows = [];
+  const spoken = [];
   view.series.forEach(function (s, i) {
     const value = seriesValueAt(s, scrubMonth);
     if (value == null) return;
@@ -1418,11 +1488,12 @@ function drawScrub(ctx) {
                         .getPropertyValue('--color-bg').trim();
     ctx.stroke();
     ctx.restore();
+    const reading = value === 0 ? 'cleared' : formatPaise(value);
     rows.push('<div class="readout-row' + (i === scrubNear ? ' near' : '') + '">' +
-      '<span class="swatch' + (s.dashed ? ' dashed' : '') + '" style="background:' + s.color + '"></span>' +
+      lineSwatch(s) +
       '<span class="who">' + escapeHtml(s.label) + '</span>' +
-      '<span class="what' + (value === 0 ? ' done' : '') + '">' +
-      (value === 0 ? 'cleared' : formatPaise(value)) + '</span></div>');
+      '<span class="what' + (value === 0 ? ' done' : '') + '">' + reading + '</span></div>');
+    spoken.push(s.label + ', ' + reading);
   });
 
   readout.innerHTML =
@@ -1435,6 +1506,29 @@ function drawScrub(ctx) {
   const width = readout.offsetWidth || 200;
   const right = view.pad.left + view.w;
   readout.style.left = (px + 14 + width > right ? Math.max(0, px - 14 - width) : px + 14) + 'px';
+
+  // The panel itself is aria-hidden; this is what actually gets announced.
+  $('chart-status').textContent = monthLabel(view.startDate, scrubMonth) + '. ' +
+    (spoken.length ? spoken.join('. ') : 'Nothing running yet') +
+    (scrubPinned ? '. Pinned.' : '');
+}
+
+/** Move the guide to an exact month, keeping the emphasised path sensible. */
+function scrubToMonth(month) {
+  const view = chartView;
+  if (!view) return;
+  scrubMonth = Math.max(0, Math.min(view.maxMonth, month));
+  // Without a pointer there is no "nearest" line, so emphasise none of them.
+  scrubNear = -1;
+  drawChart(view.model);
+}
+
+function clearScrub() {
+  scrubMonth = null;
+  scrubNear = -1;
+  scrubPinned = false;
+  if (chartView) drawChart(chartView.model);
+  $('chart-status').textContent = '';
 }
 
 /** Turn a pointer position into a month and the nearest path, then repaint. */
@@ -1476,6 +1570,7 @@ function bindChart() {
     scrubMonth = null;
     scrubNear = -1;
     drawChart(chartView.model);
+    $('chart-status').textContent = '';
   });
 
   // A pin stays after the pointer leaves, so the figures can be read against
@@ -1483,6 +1578,37 @@ function bindChart() {
   canvas.addEventListener('pointerdown', function (ev) {
     scrubPinned = !scrubPinned;
     if (scrubPinned) scrubTo(ev); else { scrubMonth = null; scrubNear = -1; drawChart(chartView.model); }
+  });
+
+  // The same reading by keyboard. Without this the chart is mouse-only, and
+  // the figures in it are reachable no other way than the schedule table.
+  canvas.addEventListener('keydown', function (ev) {
+    const view = chartView;
+    if (!view) return;
+    const at = scrubMonth == null ? Math.round(view.maxMonth / 2) : scrubMonth;
+    let handled = true;
+
+    switch (ev.key) {
+      case 'ArrowLeft':  scrubToMonth(at - 1); break;
+      case 'ArrowRight': scrubToMonth(at + 1); break;
+      case 'PageUp':     scrubToMonth(at + 12); break;
+      case 'PageDown':   scrubToMonth(at - 12); break;
+      case 'Home':       scrubToMonth(0); break;
+      case 'End':        scrubToMonth(view.maxMonth); break;
+      case 'Enter':
+      case ' ':
+        scrubPinned = !scrubPinned;
+        if (scrubMonth == null) scrubToMonth(at); else drawChart(view.model);
+        break;
+      case 'Escape':     clearScrub(); break;
+      default:           handled = false;
+    }
+    // Arrow and space would otherwise scroll the page out from under the chart.
+    if (handled) ev.preventDefault();
+  });
+
+  canvas.addEventListener('blur', function () {
+    if (!scrubPinned) clearScrub();
   });
 }
 
@@ -1497,6 +1623,43 @@ function compactINR(paise) {
 
 /* ---- render orchestration ----------------------------------------------- */
 
+/**
+ * Everything recalculates as you type, with nothing on screen announcing it.
+ * This is the running commentary for anyone who cannot see the tables change.
+ *
+ * It is delayed rather than immediate: render() fires on every keystroke, and
+ * a live region that speaks each one is unusable.
+ */
+let statusTimer = null;
+
+function renderStatus(model) {
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(function () {
+    const baseline = model.results[0];
+    if (!baseline || baseline.run.error) {
+      $('page-status').textContent = baseline && baseline.run.error ? baseline.run.error : '';
+      return;
+    }
+
+    let text = 'Updated. ' + baseline.scenario.name + ' closes ' +
+               monthLabel(model.startDate, baseline.run.lastMonth) + ', ' +
+               formatPaise(baseline.run.totalInterest) + ' interest from here.';
+
+    // Name the plan that saves most, since that is the question being asked.
+    let best = null;
+    model.results.forEach(function (res, i) {
+      if (i === 0 || res.run.error || !res.delta) return;
+      if (!best || res.delta.interestSaved > best.delta.interestSaved) best = res;
+    });
+    if (best && best.delta.interestSaved > 0) {
+      text += ' Best of ' + (model.results.length - 1) + ': ' + best.scenario.name +
+              ', closing ' + monthLabel(model.startDate, best.run.lastMonth) +
+              ' and saving ' + formatPaise(best.delta.interestSaved) + '.';
+    }
+    $('page-status').textContent = text;
+  }, 700);
+}
+
 function render() {
   const model = buildModel();
   renderSummary(model);
@@ -1505,6 +1668,7 @@ function render() {
   renderSchedule(model);
   drawChart(model);
   updateScenarioSummaries(model);
+  renderStatus(model);
 }
 
 /** Full rebuild, including the scenario editor markup. */
@@ -1517,6 +1681,7 @@ function renderAll() {
   renderSchedulePicker(model);
   renderSchedule(model);
   drawChart(model);
+  renderStatus(model);
 }
 
 /** Refresh the one-line summary on each scenario card without rebuilding it. */
@@ -1540,6 +1705,20 @@ function updateScenarioSummaries(model) {
   });
 }
 
+/**
+ * SC 1.4.13 wants content shown on hover or focus to be dismissable without
+ * moving focus. The bubbles are pure CSS, so Escape sets a flag on <body> that
+ * suppresses them until the pointer or focus moves somewhere new.
+ */
+function bindTooltipDismissal() {
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') document.body.classList.add('tips-off');
+  });
+  const revive = function () { document.body.classList.remove('tips-off'); };
+  document.addEventListener('focusin', revive);
+  document.addEventListener('pointerover', revive);
+}
+
 function init() {
   readPalette();
   fillInputs();
@@ -1547,6 +1726,7 @@ function init() {
   bindScenarioList();
   bindRateChanges();
   bindChart();
+  bindTooltipDismissal();
 
   // A worked example beats an empty comparison table on first load.
   state.scenarios.push({
