@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loan payoff planner</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 
@@ -177,6 +177,10 @@
 
 </div>
 
-<script src="app.js"></script>
+<!-- The ?v= makes a reload actually fetch these. Without it a browser can
+     serve a cached app.js against a fresh index.html, and the page then
+     half-works in ways that look like real bugs. Bump the number when you
+     change either file. -->
+<script src="app.js?v=2"></script>
 </body>
 </html>
