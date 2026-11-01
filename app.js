@@ -1086,6 +1086,13 @@ function renderSummary(model) {
   // the assumed outstanding with it.
   $('cur-outstanding').placeholder = groupIndian(String(Math.round(toRupees(model.scheduledBalance))));
 
+  // The help text repeats each default. A placeholder vanishes as soon as you
+  // type, and not every screen reader reads it out.
+  $('orig-emi-default').textContent = ', ' + formatPaise(model.contractualEmi);
+  $('cur-outstanding-default').textContent = ', ' + formatINR(Math.round(toRupees(model.scheduledBalance)));
+  $('cur-rate-default').textContent = ', ' + state.original.rate + '%';
+  $('cur-emi-default').textContent = ', ' + formatPaise(model.paidEmi);
+
   const remaining = model.remainingAtCurrentEmi;
   $('cur-derived').innerHTML = state.current.isFresh
     ? 'Projecting from disbursal.'

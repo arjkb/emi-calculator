@@ -229,6 +229,16 @@ select {
   border-radius: var(--radius-md);
 }
 
+/* A placeholder shows the value used when the box is left blank. Firefox
+   fades placeholders to about half strength, which fails contrast, so set
+   the colour outright. */
+::placeholder {
+  color: var(--ink-65);
+  opacity: 1;
+}
+
+input.narrow-input { width: 110px; }
+
 input:hover, select:hover {
   border-color: color-mix(in srgb, var(--color-text) 75%, transparent);
 }

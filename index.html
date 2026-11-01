@@ -72,8 +72,9 @@
 
         <div class="field">
           <label for="orig-emi">EMI you actually paid</label>
-          <input autocomplete="off" id="orig-emi" type="text" inputmode="numeric">
-          <small>Leave blank for the contractual EMI. Set it higher if you rounded up from day one.</small>
+          <input autocomplete="off" id="orig-emi" type="text" inputmode="numeric" aria-describedby="orig-emi-help">
+          <small id="orig-emi-help">Leave blank for the contractual EMI<span id="orig-emi-default"></span>.
+          Set it higher if you rounded up from day one.</small>
         </div>
       </div>
       <p class="derived" id="orig-derived"></p>
@@ -98,22 +99,21 @@
 
         <div class="field">
           <label for="cur-outstanding">Outstanding balance</label>
-          <input autocomplete="off" id="cur-outstanding" type="text" inputmode="numeric">
-          <small>The only figure you need – past ad-hoc prepayments are inferred from it.
-          Leave blank to assume you are exactly on schedule.</small>
+          <input autocomplete="off" id="cur-outstanding" type="text" inputmode="numeric" aria-describedby="cur-outstanding-help">
+          <small id="cur-outstanding-help">The only figure you need – past ad-hoc prepayments are inferred from it.
+          Leave blank to assume you are exactly on schedule<span id="cur-outstanding-default"></span>.</small>
         </div>
 
-        <div class="row">
-          <div class="narrow">
-            <label for="cur-rate">Current rate (%)</label>
-            <input autocomplete="off" id="cur-rate" type="number" min="0" max="100" step="0.05" inputmode="decimal">
-          </div>
+        <div class="field">
+          <label for="cur-rate">Current rate (%)</label>
+          <input autocomplete="off" id="cur-rate" class="narrow-input" type="number" min="0" max="100" step="0.05" inputmode="decimal" aria-describedby="cur-rate-help">
+          <small id="cur-rate-help">Leave blank to keep the original rate<span id="cur-rate-default"></span>.</small>
         </div>
 
         <div class="field">
           <label for="cur-emi">Current EMI</label>
-          <input autocomplete="off" id="cur-emi" type="text" inputmode="numeric">
-          <small>Leave blank to carry the original EMI forward.</small>
+          <input autocomplete="off" id="cur-emi" type="text" inputmode="numeric" aria-describedby="cur-emi-help">
+          <small id="cur-emi-help">Leave blank to carry the original EMI forward<span id="cur-emi-default"></span>.</small>
         </div>
       </div>
 
