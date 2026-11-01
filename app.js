@@ -599,7 +599,8 @@ const CURRENT_FIELDS = ['cur-date', 'cur-outstanding', 'cur-rate', 'cur-emi'];
 // A number input turns anything that is not a valid number into an empty
 // string: "5 ", " 5", "5." and "5a" all read back as "". Treating that as 0
 // would quietly recalculate the loan at 0% a year, or at a zero tenure. So on
-// these fields a blank reading means "keep the last good value".
+// these fields a blank reading means "keep the last good value". So does a
+// number outside the field's min and max, such as a typed -5% (see inRange).
 // Amount fields are excluded: there, blank really does mean "use the default".
 const KEEP_ON_BLANK = ['orig-rate', 'orig-years', 'orig-months', 'cur-rate',
                      'orig-start', 'cur-date'];
@@ -631,16 +632,17 @@ function bindInputs() {
 
     el.addEventListener('input', function () {
       if (isAmount) formatAmountField(el);
-      if (keepOnBlank && el.value === '') return;
+      if (keepOnBlank && needsRestore(el)) return; // see inRange
       apply(el.value);
       render();
     });
 
-    // Leaving a field mid-edit shouldn't strand a blank box over a live value.
+    // Leaving a field mid-edit shouldn't strand a blank or out-of-range box
+    // over a live value. Only a blank one counts as a deliberate clear.
     if (keepOnBlank) {
       el.addEventListener('blur', function () {
-        if (el.value !== '') return;
-        if (onCleared) onCleared();
+        if (!needsRestore(el)) return;
+        if (el.value === '' && onCleared) onCleared();
         fillInputs();
         render();
       });
@@ -730,10 +732,35 @@ function escapeHtml(s) {
 // so the controls have no visible label of their own. Each one carries an
 // aria-label instead, or a screen reader announces three anonymous fields.
 
-function num(value, field, label, cls) {
-  return '<input class="' + (cls || 'num') + '" type="number" data-field="' + field +
+// Months count from 1, your next EMI, so month fields start at 1.
+const MONTH_LIMITS = { min: 1, step: 1 };
+const RATE_LIMITS = { min: 0, max: 100, step: 0.05 };
+
+function num(value, field, label, limits) {
+  return '<input class="num" type="number" data-field="' + field +
          '" aria-label="' + escapeHtml(label) + '"' +
+         ' min="' + limits.min + '"' +
+         (limits.max == null ? '' : ' max="' + limits.max + '"') +
+         ' step="' + limits.step + '"' +
          ' value="' + escapeHtml(value) + '">';
+}
+
+// min and max stop the arrows going out of range, but not typing. A typed -3
+// would otherwise show in the box while the engine quietly used 1. So an
+// out-of-range value is ignored like a blank one, and leaving the field puts
+// the last good value back.
+function inRange(el) {
+  if (el.value === '') return false;
+  const n = Number(el.value);
+  if (!isFinite(n)) return false;
+  if (el.min !== '' && n < Number(el.min)) return false;
+  if (el.max !== '' && n > Number(el.max)) return false;
+  return true;
+}
+
+/** True when a field was left blank or out of range, so needs its value back. */
+function needsRestore(el) {
+  return el.type === 'number' ? !inRange(el) : el.value === '';
 }
 
 /** Rupee input inside a rule row – text, so it can carry commas as you type. */
@@ -771,23 +798,23 @@ function ruleHtml(rule, index) {
     kind = 'Recurring extra payment';
     body =
       'Pay an extra ' + money(rule.amount, 'amount', 'Extra amount in rupees') +
-      ' every ' + num(rule.everyK, 'everyK', 'Pay every how many months') + ' month(s),' +
-      ' starting month ' + num(rule.startMonth, 'startMonth', 'Starting month') + ', ' +
+      ' every ' + num(rule.everyK, 'everyK', 'Pay every how many months', MONTH_LIMITS) + ' month(s),' +
+      ' starting month ' + num(rule.startMonth, 'startMonth', 'Starting month', MONTH_LIMITS) + ', ' +
       select(rule.endType, 'endType', 'When the extra payments stop', [
         ['forever', 'until the loan closes'],
         ['count', 'for a number of payments'],
         ['until', 'until a given month']
       ]);
     if (rule.endType === 'count') {
-      body += ' ' + num(rule.endValue, 'endValue', 'Number of payments') + ' payment(s)';
+      body += ' ' + num(rule.endValue, 'endValue', 'Number of payments', MONTH_LIMITS) + ' payment(s)';
     } else if (rule.endType === 'until') {
-      body += ' month ' + num(rule.endValue, 'endValue', 'Last month');
+      body += ' month ' + num(rule.endValue, 'endValue', 'Last month', MONTH_LIMITS);
     }
   } else {
     kind = 'One-off prepayment';
     body =
       'Prepay ' + money(rule.amount, 'amount', 'Prepayment amount in rupees') +
-      ' in month ' + num(rule.month, 'month', 'Month of the prepayment') + ', ' +
+      ' in month ' + num(rule.month, 'month', 'Month of the prepayment', MONTH_LIMITS) + ', ' +
       select(rule.mode, 'mode', 'What the prepayment reduces', [
         ['tenure', 'shortening the tenure'],
         ['emi', 'lowering the EMI']
@@ -807,9 +834,9 @@ function rateChangeHtml(rc, index) {
   return '<li class="rule" data-rid="' + rc.id + '" role="group"' +
     ' aria-label="Rate change ' + (index + 1) + '">' +
     '<div class="rule-body">' +
-      'Rate changes to ' + num(rc.rate, 'rate', 'New rate, percent a year') +
+      'Rate changes to ' + num(rc.rate, 'rate', 'New rate, percent a year', RATE_LIMITS) +
       '% p.a. in month ' +
-      num(rc.month, 'month', 'Month the rate changes') + ', ' +
+      num(rc.month, 'month', 'Month the rate changes', MONTH_LIMITS) + ', ' +
       select(rc.mode, 'mode', 'How the rate change is applied', [
         ['keep', 'keeping the EMI (tenure moves)'],
         ['recompute', 'recomputing the EMI (tenure holds)']
@@ -848,7 +875,7 @@ function bindRateChanges() {
     const rid = el.closest('.rule').dataset.rid;
     const rc = state.rateChanges.filter(function (x) { return x.id === rid; })[0];
     if (!rc) return false;
-    if (el.tagName !== 'SELECT' && el.value === '') return false; // see KEEP_ON_BLANK
+    if (el.tagName !== 'SELECT' && !inRange(el)) return false; // see inRange
     rc[field] = el.tagName === 'SELECT' ? el.value : parseNum(el.value, 0);
     return true;
   };
@@ -864,7 +891,7 @@ function bindRateChanges() {
 
   list.addEventListener('focusout', function (ev) {
     const el = ev.target;
-    if (!el.dataset || !el.dataset.field || el.value !== '') return;
+    if (!el.dataset || !el.dataset.field || !needsRestore(el)) return;
     const ruleEl = el.closest('.rule');
     if (!ruleEl) return;
     const rc = state.rateChanges.filter(function (x) { return x.id === ruleEl.dataset.rid; })[0];
@@ -979,7 +1006,7 @@ function bindScenarioList() {
 
   list.addEventListener('focusout', function (ev) {
     const el = ev.target;
-    if (!el.dataset || !el.dataset.field || el.value !== '') return;
+    if (!el.dataset || !el.dataset.field || !needsRestore(el)) return;
     const scEl = el.closest('.scenario');
     const ruleEl = el.closest('.rule');
     if (!scEl || !ruleEl) return;
@@ -989,7 +1016,7 @@ function bindScenarioList() {
   });
 }
 
-/** Put a live value back into a field the user left blank. */
+/** Put a live value back into a field the user left blank or out of range. */
 function restoreFieldValue(el, value) {
   if (value == null) return;
   el.value = el.classList.contains('money') ? groupIndian(String(value)) : value;
@@ -1018,7 +1045,7 @@ function applyFieldEdit(el) {
     formatAmountField(el);
     rule[field] = parseAmount(el.value) || 0;
   } else {
-    if (el.value === '') return false; // see KEEP_ON_BLANK
+    if (!inRange(el)) return false; // see inRange
     rule[field] = parseNum(el.value, 0);
   }
   return true;
