@@ -465,7 +465,9 @@ function monthLabel(startISO, monthNumber) {
   const d = new Date(startISO + 'T00:00:00');
   if (isNaN(d)) return 'Month ' + monthNumber;
   d.setMonth(d.getMonth() + monthNumber);
-  return d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+  // Not toLocaleDateString: en-IN spells September "Sept", while the date
+  // text beside each picker uses MONTH_NAMES.
+  return MONTH_NAMES[d.getMonth()] + ' ' + d.getFullYear();
 }
 
 /** The UI holds rule amounts in rupees; the engine wants paise. */
