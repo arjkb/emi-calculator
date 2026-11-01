@@ -45,8 +45,8 @@ python3 -m http.server 8770 --bind 127.0.0.1
 
 Dates use your browser's own date picker, so the box shows them however your
 system is set. Because that means the same date reads as 01/06/2021 for one
-person and 06/01/2021 for another, the label above each box echoes the date you
-picked as **01-Jun-2021**, which cannot be read two ways.
+person and 06/01/2021 for another, the text beside each box spells out the date
+you picked, such as **1 Jun 2021**, which cannot be read two ways.
 
 **Original loan.** Amount, rate, tenure and start date. The app works out the
 contractual EMI. *EMI you actually paid* is a separate box, in case you rounded

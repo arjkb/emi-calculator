@@ -63,8 +63,11 @@
         </div>
 
         <div class="field">
-          <label for="orig-start">Disbursed on <span class="hint" id="orig-start-shown"></span></label>
-          <input autocomplete="off" id="orig-start" type="date">
+          <label for="orig-start">Disbursed on</label>
+          <div class="date-row">
+            <input autocomplete="off" id="orig-start" type="date" aria-describedby="orig-start-shown">
+            <span class="date-shown" id="orig-start-shown"></span>
+          </div>
         </div>
 
         <div class="field">
@@ -86,8 +89,11 @@
 
       <div class="fields">
         <div class="field">
-          <label for="cur-date">As of <span class="hint" id="cur-date-shown"></span></label>
-          <input autocomplete="off" id="cur-date" type="date">
+          <label for="cur-date">As of</label>
+          <div class="date-row">
+            <input autocomplete="off" id="cur-date" type="date" aria-describedby="cur-date-shown">
+            <span class="date-shown" id="cur-date-shown"></span>
+          </div>
         </div>
 
         <div class="field">

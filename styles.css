@@ -182,12 +182,25 @@ label {
   margin-bottom: 5px;
 }
 
-/* A date input draws itself in the browser's locale, so the same box reads
-   01/06/2021 for one person and 06/01/2021 for another. The label repeats the
-   date in a form that reads the same for everyone. */
-.hint {
-  color: var(--ink-65);
-  letter-spacing: 0.02em;
+/* A date input orders the date by the browser's language, so the same box
+   reads 06/01/2021 for one person and 01/06/2021 for another. The text beside
+   it spells the date out. On a narrow screen it drops below the box. */
+.date-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: 4px;
+}
+
+.date-row input[type="date"] {
+  width: auto;
+  flex: 0 1 auto;
+}
+
+.date-shown {
+  font-size: 13.5px;
+  color: var(--ink-70);
 }
 
 small {
