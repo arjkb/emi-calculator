@@ -155,6 +155,48 @@ test('an EMI below the interest is an error, not an endless loop', function () {
   ok(/does not cover/.test(run.error), 'got ' + run.error);
 });
 
+/* ---- amount fields ------------------------------------------------------- */
+
+test('an amount keeps its paise', function () {
+  equal(parseAmount('42,13,456.78'), 4213456.78);
+  equal(parseAmount('₹42,13,456.7'), 4213456.7);
+  equal(parseAmount('42,13,456.789'), 4213456.78, 'extra decimals are dropped');
+});
+
+test('an amount can be pasted with other text around it', function () {
+  equal(parseAmount('Rs. 42,13,456'), 4213456);
+  equal(parseAmount('Rs.42,13,456.78 Dr'), 4213456.78);
+  equal(parseAmount(' 42 13 456 '), 4213456);
+  equal(parseAmount('5,000/-'), 5000);
+});
+
+test('a stray letter inside an amount is ignored', function () {
+  equal(parseAmount('42,1x3,456'), 4213456);
+});
+
+test('an amount field with no digits in it is empty', function () {
+  equal([parseAmount(''), parseAmount('.'), parseAmount('Rs.')], [null, null, null]);
+});
+
+test('an amount is grouped as it is typed, paise included', function () {
+  const el = document.createElement('input');
+  const seen = [];
+  '4213456.78'.split('').forEach(function (key) {
+    el.value += key;
+    formatAmountField(el);
+    seen.push(el.value);
+  });
+  equal(seen.slice(-4), ['42,13,456', '42,13,456.', '42,13,456.7', '42,13,456.78']);
+});
+
+test('grouping leaves the caret beside the same digit', function () {
+  const el = document.createElement('input');
+  el.value = '1234,567.89'; // a 4 has just been typed into 1,23,567.89
+  el.setSelectionRange(4, 4);
+  formatAmountField(el);
+  equal([el.value, el.selectionStart], ['12,34,567.89', 5]);
+});
+
 /* ---- the model ---------------------------------------------------------- */
 
 test('the default loan is on schedule and closes on its stated date', function () {

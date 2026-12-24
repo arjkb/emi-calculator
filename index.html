@@ -44,7 +44,7 @@
         <div class="row">
           <div class="grow">
             <label for="orig-principal">Sanctioned amount</label>
-            <input autocomplete="off" id="orig-principal" type="text" inputmode="numeric">
+            <input autocomplete="off" id="orig-principal" type="text" inputmode="decimal">
           </div>
           <div class="narrow">
             <label for="orig-rate">Rate (%)</label>
@@ -72,7 +72,7 @@
 
         <div class="field">
           <label for="orig-emi">EMI you actually paid</label>
-          <input autocomplete="off" id="orig-emi" type="text" inputmode="numeric" aria-describedby="orig-emi-help">
+          <input autocomplete="off" id="orig-emi" type="text" inputmode="decimal" aria-describedby="orig-emi-help">
           <small id="orig-emi-help">Leave blank for the contractual EMI<span id="orig-emi-default"></span>.
           Set it higher if you rounded up from day one.</small>
         </div>
@@ -99,7 +99,7 @@
 
         <div class="field">
           <label for="cur-outstanding">Outstanding balance</label>
-          <input autocomplete="off" id="cur-outstanding" type="text" inputmode="numeric" aria-describedby="cur-outstanding-help">
+          <input autocomplete="off" id="cur-outstanding" type="text" inputmode="decimal" aria-describedby="cur-outstanding-help">
           <small id="cur-outstanding-help">The only figure you need – past ad-hoc prepayments are inferred from it.
           Leave blank to assume you are exactly on schedule<span id="cur-outstanding-default"></span>.</small>
         </div>
@@ -112,7 +112,7 @@
 
         <div class="field">
           <label for="cur-emi">Current EMI</label>
-          <input autocomplete="off" id="cur-emi" type="text" inputmode="numeric" aria-describedby="cur-emi-help">
+          <input autocomplete="off" id="cur-emi" type="text" inputmode="decimal" aria-describedby="cur-emi-help">
           <small id="cur-emi-help">Leave blank to carry the original EMI forward<span id="cur-emi-default"></span>.</small>
         </div>
       </div>
@@ -218,6 +218,6 @@
      serve a cached app.js against a fresh index.html, and the page then
      half-works in ways that look like real bugs. Bump the number when you
      change either file. -->
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

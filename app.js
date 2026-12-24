@@ -358,19 +358,29 @@ function parseNum(value, fallback) {
 
 const MAX_AMOUNT_DIGITS = 12;
 
-function digitsOf(value) {
-  return String(value).replace(/\D/g, '').slice(0, MAX_AMOUNT_DIGITS).replace(/^0+(?=\d)/, '');
+/**
+ * The number in an amount field, without its commas: '₹42,13,456.78' ->
+ * '4213456.78'. Bank statements quote paise, so the decimal point has to be
+ * kept: dropping it would make the amount a hundred times too big. A point
+ * before any digit is not a decimal point, as in 'Rs. 500'.
+ */
+function plainAmount(value) {
+  const parts = String(value).replace(/[^\d.]/g, '').replace(/^\.+/, '').split('.');
+  const rupees = parts[0].slice(0, MAX_AMOUNT_DIGITS).replace(/^0+(?=\d)/, '');
+  return parts.length > 1 ? rupees + '.' + parts[1].slice(0, 2) : rupees;
 }
 
-/** '4200000' -> '42,00,000' */
-function groupIndian(digits) {
-  return digits === '' ? '' : Number(digits).toLocaleString('en-IN');
+/** '4200000.5' -> '42,00,000.5' */
+function groupIndian(amount) {
+  if (amount === '') return '';
+  const parts = amount.split('.');
+  return Number(parts[0]).toLocaleString('en-IN') + (parts.length > 1 ? '.' + parts[1] : '');
 }
 
-/** Value of an amount field in whole rupees; null when the field is empty. */
+/** Value of an amount field in rupees; null when the field is empty. */
 function parseAmount(value) {
-  const digits = digitsOf(value);
-  return digits === '' ? null : Number(digits);
+  const amount = plainAmount(value);
+  return amount === '' ? null : Number(amount);
 }
 
 /**
@@ -379,14 +389,14 @@ function parseAmount(value) {
  */
 function formatAmountField(el) {
   const caret = el.selectionStart;
-  const digitsBeforeCaret = String(el.value).slice(0, caret).replace(/\D/g, '').length;
-  const formatted = groupIndian(digitsOf(el.value));
+  const typedBeforeCaret = plainAmount(String(el.value).slice(0, caret)).length;
+  const formatted = groupIndian(plainAmount(el.value));
   if (formatted === el.value) return;
   el.value = formatted;
 
   let pos = 0, seen = 0;
-  while (pos < formatted.length && seen < digitsBeforeCaret) {
-    if (/\d/.test(formatted.charAt(pos))) seen++;
+  while (pos < formatted.length && seen < typedBeforeCaret) {
+    if (/[\d.]/.test(formatted.charAt(pos))) seen++;
     pos++;
   }
   try { el.setSelectionRange(pos, pos); } catch (e) { /* field not focused */ }
@@ -767,7 +777,7 @@ function needsRestore(el) {
 
 /** Rupee input inside a rule row – text, so it can carry commas as you type. */
 function money(value, field, label) {
-  return '<input class="num wide money" type="text" inputmode="numeric" autocomplete="off"' +
+  return '<input class="num wide money" type="text" inputmode="decimal" autocomplete="off"' +
          ' data-field="' + field + '" aria-label="' + escapeHtml(label) + '"' +
          ' value="' + escapeHtml(groupIndian(String(value))) + '">';
 }
