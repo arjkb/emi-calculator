@@ -281,4 +281,47 @@ test('a plan that lowers the EMI closes when doing nothing would', function () {
   ok(run.rows[run.rows.length - 1].emi < toPaise(43000), 'the last instalment is oversized');
 });
 
+test('a rate change that recomputes the EMI holds the tenure', function () {
+  [1, 12, 60, 173].forEach(function (month) {
+    [7, 8, 9, 10.5].forEach(function (rate) {
+      const run = modelFor({
+        rateChanges: [{ id: 'r', month: month, rate: rate, mode: 'recompute' }]
+      }).results[0].run;
+      const what = rate + '% in month ' + month;
+      equal(run.lastMonth, 240, what);
+      const last = run.rows[run.rows.length - 1].emi;
+      ok(Math.abs(last - run.finalEmi) < run.finalEmi * 0.1, what + ': last instalment is ' + last);
+    });
+  });
+});
+
+test('a rate change that keeps the EMI moves the tenure', function () {
+  const lastMonth = function (rate) {
+    return modelFor({
+      rateChanges: [{ id: 'r', month: 12, rate: rate, mode: 'keep' }]
+    }).results[0].run.lastMonth;
+  };
+  ok(lastMonth(9.5) > 241, 'a higher rate should take longer');
+  ok(lastMonth(7.5) < 239, 'a lower rate should finish sooner');
+});
+
+test('a rate change that changes nothing leaves the loan alone', function () {
+  const untouched = modelFor().results[0].run;
+  [
+    { id: 'same rate', month: 12, rate: 8.5, mode: 'keep' },
+    { id: 'same rate, recomputed', month: 12, rate: 8.5, mode: 'recompute' },
+    { id: 'after the loan closes', month: 900, rate: 9, mode: 'keep' }
+  ].forEach(function (change) {
+    const run = modelFor({ rateChanges: [change] }).results[0].run;
+    equal([run.lastMonth, run.totalInterest], [untouched.lastMonth, untouched.totalInterest], change.id);
+  });
+});
+
+test('a rate change too steep for the EMI is still an error', function () {
+  const run = modelFor({
+    rateChanges: [{ id: 'r', month: 2, rate: 20, mode: 'keep' }]
+  }).results[0].run;
+  ok(/does not cover/.test(run.error), 'got ' + run.error);
+});
+
 runTests();

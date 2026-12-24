@@ -183,17 +183,12 @@ function buildSchedule(opts) {
    * when the tenure is known (`termMonths`) the instalment in that month
    * covers whatever is left. A lender does the same.
    *
-   * With no tenure given, the term is whatever the numbers work out to. It
-   * comes from the closed form, and is worked out again whenever an event
-   * moves the balance, the rate or the EMI.
+   * With no tenure given, the term is whatever the closed form works out to.
+   *
+   * Either way it holds until an event moves it. Only a rate change that keeps
+   * the EMI can push it back.
    */
-  const fixedTerm = opts.termMonths != null;
-  let target = startMonth + (fixedTerm ? opts.termMonths : monthsFor(balance, r, emi));
-  const retarget = function (from) {
-    if (fixedTerm) return;
-    const n = monthsFor(balance, r, emi);
-    if (n !== Infinity) target = from + n;
-  };
+  let target = startMonth + (opts.termMonths != null ? opts.termMonths : monthsFor(balance, r, emi));
   // Instalments still to come after month `from`. The formula rounds up, so on
   // its own it can count one more than the loan has left.
   const monthsLeft = function (from) {
@@ -211,13 +206,20 @@ function buildSchedule(opts) {
     for (let i = 0; i < due.length; i++) {
       if (due[i].type !== 'rate') continue;
       const newR = monthlyRate(due[i].rate);
+      if (newR === r) continue;
       if (due[i].mode === 'recompute') {
         // Keep the payoff date implied by the old rate; move the EMI instead.
-        const remaining = monthsFor(balance, r, emi);
-        if (remaining !== Infinity) emi = emiFor(balance, newR, remaining);
+        const left = monthsLeft(month - 1);
+        if (left !== Infinity) {
+          emi = emiFor(balance, newR, left);
+          target = month - 1 + left;
+        }
+        r = newR;
+      } else {
+        // Keep the EMI; the payoff date moves to wherever the new rate puts it.
+        r = newR;
+        target = month - 1 + monthsFor(balance, r, emi);
       }
-      r = newR;
-      retarget(month - 1);
     }
 
     // 2. The instalment.
@@ -567,12 +569,12 @@ function buildModel() {
   // the way a bank does.
   //
   // Only cap a loan that was going to finish on time anyway. Skip it when
-  // the loan really does need longer: the balance is behind schedule, the
-  // EMI is too small, or a rate change is due – a rate change is meant to
-  // move the end date.
+  // the loan really does need longer: the balance is behind schedule, or the
+  // EMI is too small. A rate change can still move the end date from there;
+  // buildSchedule does that in the month the change happens.
   const remainingTerm = tenure - asOfMonth;
   const naturalMonths = monthsFor(outstanding, monthlyRate(currentRate), currentEmi);
-  const cappedTerm = (!rateEvents.length && remainingTerm > 0 &&
+  const cappedTerm = (remainingTerm > 0 &&
                       naturalMonths !== Infinity && naturalMonths <= remainingTerm + 1)
     ? remainingTerm : null;
 
