@@ -1673,7 +1673,7 @@ function drawChart(model) {
 
   // Faint horizontal gridlines, then the two axes as strong 2px rules.
   ctx.fillStyle = ink;
-  ctx.font = '11px "Archivo", system-ui, sans-serif';
+  ctx.font = '11px ' + getComputedStyle(canvas).fontFamily;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   for (let g = 0; g <= 4; g++) {

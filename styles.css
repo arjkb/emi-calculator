@@ -19,7 +19,7 @@
 
 /* Loan payoff planner – Modernist design system.
 
-   Flat, architectural, set in Archivo. Near-mono red on a light ground, a
+   Flat, architectural, set in the system font. Near-mono red on a light ground, a
    visible grid, zero corner radius, strong 2px rules. Nothing floats and
    nothing is decorated: alignment and the strength of the dividers do all the
    organising.
@@ -27,8 +27,6 @@
    Tokens come first and everything below reads from them. The --c1..--c6
    series is read by app.js through getComputedStyle, so the chart lines and
    the table swatches cannot drift apart. */
-
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap');
 
 :root {
   --color-bg: #f3f2f2;
@@ -54,7 +52,10 @@
   --ink-65: color-mix(in srgb, var(--color-text) 65%, transparent);
 
   --font-heading-weight: 800;
-  --font-body: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Whatever the device itself uses, so there is nothing to download. Its
+     digits are proportional by default; tables ask for tabular-nums, which
+     makes them all the same width so that columns line up. */
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   --space-2: 8px;
   --space-3: 12px;

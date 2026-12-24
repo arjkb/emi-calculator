@@ -32,11 +32,12 @@ fixed "Do nothing" baseline.
 
 ## Running it
 
-Open `index.html` in a browser. That is all. There are no modules, so opening
-the file directly works.
+Open `index.html` in a browser. That is all. There are no modules and no
+network calls, so opening the file directly works, with or without a
+connection. Nothing you type leaves your browser.
 
-Nothing you type leaves your browser. The page does fetch its typeface from
-Google Fonts; without a connection it uses a system font instead.
+Text is in your device's own font, so it looks a little different on a Mac, on
+Windows and on a phone.
 
 To serve it instead:
 
