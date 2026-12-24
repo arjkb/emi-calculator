@@ -65,7 +65,7 @@ function runTests() {
 /* ---- helpers ------------------------------------------------------------ */
 
 /**
- * The model for the default loan, ₹50L at 8.5% over 20 years, 66 months in,
+ * The model for a loan of ₹50L at 8.5% over 20 years, 66 months in,
  * with anything in `changes` laid over it. Its dates are fixed, so the results
  * do not depend on the day the tests run.
  */
@@ -276,7 +276,7 @@ test('yearly rows split at January', function () {
 
 /* ---- the model ---------------------------------------------------------- */
 
-test('the default loan is on schedule and closes on its stated date', function () {
+test('a loan with no balance typed in is on schedule and closes on its stated date', function () {
   const model = modelFor();
   equal(model.aheadBy, 0);
   equal(model.results[0].run.lastMonth, 240);

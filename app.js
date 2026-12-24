@@ -455,7 +455,7 @@ const state = {
     rate: 8.5,
     years: 20,
     months: 0,
-    startDate: '2021-06-01',
+    startDate: todayISO(),
     emiPaid: null // null = use the contractual EMI
   },
   current: {

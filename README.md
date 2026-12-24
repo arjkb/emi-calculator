@@ -22,8 +22,9 @@ enough. The app works out the rest and tells you where you stand:
 > after 62 months. Past prepayments account for the difference.
 
 *This example is ₹50,00,000 at 8.5% over 20 years, taken in June 2021, with
-₹42,00,000 left today. The page loads with the outstanding blank, so it says
-"exactly on schedule" until you type your own number.*
+₹42,00,000 left today. The page loads with a loan disbursed today and the
+outstanding blank, so it says "exactly on schedule" until you type your own
+figures.*
 
 **It compares plans side by side.** Pay ₹5,000 extra each month? ₹1,00,000 a
 year when the bonus arrives? Only for the next three years? Each is a scenario.
