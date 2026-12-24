@@ -150,6 +150,16 @@ test('an extra payment every month is the same as a higher EMI', function () {
   equal(withExtra.totalInterest, higherEmi.totalInterest);
 });
 
+test('the balance formula agrees with the month-by-month schedule', function () {
+  const balance = toPaise(5000000), emi = toPaise(43391);
+  const rows = buildSchedule({ balance: balance, annualRate: 8.5, emi: emi }).rows;
+  [1, 66, 200].forEach(function (months) {
+    const gap = balanceAfter(balance, monthlyRate(8.5), emi, months) - balanceAtMonth(rows, months);
+    ok(Math.abs(gap) < 100, months + ' months: out by ' + gap + ' paise');
+  });
+  equal(balanceAfter(1000, 0, 300, 3), 100, 'no interest');
+});
+
 test('an EMI below the interest is an error, not an endless loop', function () {
   const run = buildSchedule({ balance: toPaise(5000000), annualRate: 8.5, emi: toPaise(1000) });
   ok(/does not cover/.test(run.error), 'got ' + run.error);
@@ -270,6 +280,43 @@ test('the default loan is on schedule and closes on its stated date', function (
   const model = modelFor();
   equal(model.aheadBy, 0);
   equal(model.results[0].run.lastMonth, 240);
+});
+
+test('a loan on schedule closes on its stated date, whenever you look', function () {
+  sampleLoans(60).forEach(function (loan) {
+    [0, 0.3, 0.7, 0.95].forEach(function (elapsed) {
+      const asOf = monthAfter('2021-06-01', Math.floor(loan.months * elapsed));
+      const changes = {
+        original: { principal: toRupees(loan.balance), rate: loan.rate, years: 0, months: loan.months },
+        current: { asOfDate: asOf.getFullYear() + '-' + String(asOf.getMonth() + 1).padStart(2, '0') + '-01' }
+      };
+      const what = JSON.stringify(changes);
+      const model = modelFor(changes);
+      equal(model.results[0].run.lastMonth, loan.months, what);
+
+      // The same balance typed in, to the nearest rupee.
+      changes.current.outstanding = Math.round(toRupees(model.scheduledBalance));
+      equal(modelFor(changes).results[0].run.lastMonth, loan.months, 'typed: ' + what);
+    });
+  });
+});
+
+test('a loan behind schedule runs longer, with no oversized last instalment', function () {
+  const scheduled = toRupees(modelFor().scheduledBalance);
+  [500, 2000, 5000, 10000, 12000, 50000].forEach(function (behind) {
+    const run = modelFor({ current: { outstanding: Math.round(scheduled) + behind } }).results[0].run;
+    ok(run.lastMonth > 240, '₹' + behind + ' behind: closed in month ' + run.lastMonth);
+    const last = run.rows[run.rows.length - 1].emi;
+    ok(last <= toPaise(43391), '₹' + behind + ' behind: last instalment is ' + last);
+  });
+});
+
+test('a loan ahead of schedule never closes late', function () {
+  const scheduled = toRupees(modelFor().scheduledBalance);
+  [100, 5000, 500000].forEach(function (ahead) {
+    const run = modelFor({ current: { outstanding: Math.round(scheduled) - ahead } }).results[0].run;
+    ok(run.lastMonth <= 240, '₹' + ahead + ' ahead: closed in month ' + run.lastMonth);
+  });
 });
 
 test('a plan that lowers the EMI closes when doing nothing would', function () {

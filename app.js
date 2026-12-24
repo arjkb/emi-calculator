@@ -82,6 +82,17 @@ function monthsFor(balance, r, emi) {
 }
 
 /**
+ * What is still owed after `months` instalments of `emi`. Negative when they
+ * pay more than the balance needs.
+ * B.(1+r)^n - EMI.((1+r)^n - 1) / r
+ */
+function balanceAfter(balance, r, emi, months) {
+  if (r === 0) return balance - emi * months;
+  const factor = Math.pow(1 + r, months);
+  return balance * factor - (emi * (factor - 1)) / r;
+}
+
+/**
  * Unroll scenario rules into a flat list of month-keyed events, so the
  * simulator never needs a notion of recurrence.
  *
@@ -581,15 +592,23 @@ function buildModel() {
   // term ends the loan on time and lets the last instalment cover the rest,
   // the way a bank does.
   //
-  // Only cap a loan that was going to finish on time anyway. Skip it when
-  // the loan really does need longer: the balance is behind schedule, or the
-  // EMI is too small. A rate change can still move the end date from there;
-  // buildSchedule does that in the month the change happens.
+  // Only cap a loan that was going to finish on time anyway. When the balance
+  // is behind schedule or the EMI is too small, the loan really does need
+  // longer, and capping it would hide the shortfall in the last instalment.
+  //
+  // The size of what is left at the end tells the two apart. Rounding an EMI
+  // to the rupee leaves it at most half a rupee short each month, so whatever
+  // that adds up to over the loan is rounding, and anything more is a real
+  // shortfall. A balance within a rupee counts as on schedule, as it does in
+  // the headline.
+  //
+  // A rate change can still move the end date from there; buildSchedule does
+  // that in the month the change happens.
   const remainingTerm = tenure - asOfMonth;
-  const naturalMonths = monthsFor(outstanding, monthlyRate(currentRate), currentEmi);
-  const cappedTerm = (remainingTerm > 0 &&
-                      naturalMonths !== Infinity && naturalMonths <= remainingTerm + 1)
-    ? remainingTerm : null;
+  const currentR = monthlyRate(currentRate);
+  const leftAtEnd = balanceAfter(outstanding - toPaise(1), currentR, currentEmi, remainingTerm);
+  const mostRounding = -balanceAfter(0, currentR, toPaise(0.5), tenure);
+  const cappedTerm = remainingTerm > 0 && leftAtEnd <= mostRounding ? remainingTerm : null;
 
   const results = state.scenarios.map(function (sc) {
     if (blockedBy) return { scenario: sc, run: { rows: [], error: blockedBy } };
