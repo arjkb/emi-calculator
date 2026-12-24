@@ -641,8 +641,10 @@ function buildModel() {
     outstanding: outstanding,
     currentRate: currentRate,
     currentEmi: currentEmi,
+    // Held to the stated tenure like the plans, so the two always agree.
     remainingAtCurrentEmi: blockedBy ? null
-      : monthsFor(outstanding, monthlyRate(currentRate), currentEmi),
+      : Math.min(monthsFor(outstanding, currentR, currentEmi),
+                 cappedTerm == null ? Infinity : cappedTerm),
     scheduledBalance: scheduledBalance,
     outstandingIsAuto: outstandingIsAuto,
     exceedsPrincipal: outstanding > principal,

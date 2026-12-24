@@ -319,6 +319,14 @@ test('a loan ahead of schedule never closes late', function () {
   });
 });
 
+test('the months left to clear match the do-nothing plan', function () {
+  const scheduled = Math.round(toRupees(modelFor().scheduledBalance));
+  [null, scheduled, scheduled + 10000, scheduled - 500000, 0].forEach(function (outstanding) {
+    const model = modelFor({ current: { outstanding: outstanding } });
+    equal(model.remainingAtCurrentEmi, model.results[0].run.months, 'outstanding ' + outstanding);
+  });
+});
+
 test('a plan that lowers the EMI closes when doing nothing would', function () {
   const run = modelFor({
     rules: [{ kind: 'oneoff', amount: 100000, month: 1, mode: 'emi' }]
