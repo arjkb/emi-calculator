@@ -232,6 +232,38 @@ test('grouping leaves the caret beside the same digit', function () {
   equal([el.value, el.selectionStart], ['12,34,567.89', 5]);
 });
 
+/* ---- dates --------------------------------------------------------------- */
+
+test('a loan disbursed at the end of a month still names every month once', function () {
+  const labels = [];
+  for (let month = 0; month <= 13; month++) labels.push(monthLabel('2021-01-31', month));
+  equal(labels, ['Jan 2021', 'Feb 2021', 'Mar 2021', 'Apr 2021', 'May 2021', 'Jun 2021',
+                 'Jul 2021', 'Aug 2021', 'Sep 2021', 'Oct 2021', 'Nov 2021', 'Dec 2021',
+                 'Jan 2022', 'Feb 2022']);
+});
+
+test('the day of the month never changes a label', function () {
+  for (let month = 0; month <= 60; month++) {
+    ['2021-01-29', '2021-01-30', '2021-01-31'].forEach(function (start) {
+      equal(monthLabel(start, month), monthLabel('2021-01-01', month), start + ' + ' + month);
+    });
+  }
+});
+
+test('an unreadable start date falls back to a month number', function () {
+  equal(monthLabel('', 7), 'Month 7');
+});
+
+test('yearly rows split at January', function () {
+  const rows = [];
+  for (let month = 1; month <= 14; month++) {
+    rows.push({ month: month, openingBalance: 0, emi: 1, interest: 0, principal: 0,
+                prepayment: 0, closingBalance: 0 });
+  }
+  const years = aggregateByYear(rows, '2021-10-31').map(function (row) { return [row.label, row.emi]; });
+  equal(years, [['2021', 2], ['2022', 12]]);
+});
+
 /* ---- the model ---------------------------------------------------------- */
 
 test('the default loan is on schedule and closes on its stated date', function () {

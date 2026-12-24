@@ -478,10 +478,19 @@ function monthsBetween(fromISO, toISO) {
   return Math.max(0, n);
 }
 
-function monthLabel(startISO, monthNumber) {
+/** The first day of the month `monthNumber` months after a date. */
+function monthAfter(startISO, monthNumber) {
   const d = new Date(startISO + 'T00:00:00');
-  if (isNaN(d)) return 'Month ' + monthNumber;
+  // Go to the 1st before moving. Otherwise a month after 31 January is
+  // 31 February, which JavaScript turns into 3 March.
+  d.setDate(1);
   d.setMonth(d.getMonth() + monthNumber);
+  return d;
+}
+
+function monthLabel(startISO, monthNumber) {
+  const d = monthAfter(startISO, monthNumber);
+  if (isNaN(d)) return 'Month ' + monthNumber;
   // Not toLocaleDateString: en-IN spells September "Sept", while the date
   // text beside each picker uses MONTH_NAMES.
   return MONTH_NAMES[d.getMonth()] + ' ' + d.getFullYear();
@@ -1309,8 +1318,7 @@ function aggregateByYear(rows, startISO) {
   const out = [];
   let bucket = null;
   rows.forEach(function (row) {
-    const year = new Date(new Date(startISO + 'T00:00:00').setMonth(
-      new Date(startISO + 'T00:00:00').getMonth() + row.month)).getFullYear();
+    const year = monthAfter(startISO, row.month).getFullYear();
     if (!bucket || bucket.year !== year) {
       bucket = {
         year: year, label: String(year), month: row.month,
