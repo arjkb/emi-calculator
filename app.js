@@ -984,20 +984,19 @@ function bindRateChanges() {
   });
 }
 
-function scenarioHtml(sc, model, index) {
-  const res = model.results[index];
-  const isBaseline = sc.id === 'baseline';
-
-  let summary;
-  if (res.run.error) {
-    summary = '<span class="bad">' + escapeHtml(res.run.error) + '</span>';
-  } else {
-    summary = 'Closes ' + monthLabel(model.startDate, res.run.lastMonth) +
-              ' · ' + formatPaise(res.run.totalInterest) + ' interest from here';
-    if (res.delta && res.delta.monthsSaved > 0) {
-      summary += ' · <span class="good">' + formatMonths(res.delta.monthsSaved) + ' sooner</span>';
-    }
+/** The one-line result on a scenario card. */
+function scenarioSummaryHtml(model, res) {
+  if (res.run.error) return '<span class="bad">' + escapeHtml(res.run.error) + '</span>';
+  let html = 'Closes ' + monthLabel(model.startDate, res.run.lastMonth) +
+             ' · ' + formatPaise(res.run.totalInterest) + ' interest from here';
+  if (res.delta && res.delta.monthsSaved > 0) {
+    html += ' · <span class="good">' + formatMonths(res.delta.monthsSaved) + ' sooner</span>';
   }
+  return html;
+}
+
+function scenarioHtml(sc, model, index) {
+  const isBaseline = sc.id === 'baseline';
 
   const rules = sc.rules.length
     ? '<ul class="rules" aria-label="Extra payments in ' + escapeHtml(sc.name) + '">' +
@@ -1026,7 +1025,7 @@ function scenarioHtml(sc, model, index) {
       '<button data-action="duplicate">Duplicate</button>' +
       (isBaseline ? '' : '<button data-action="remove-scenario">Remove</button>') +
     '</header>' +
-    '<p class="scenario-summary">' + summary + '</p>' +
+    '<p class="scenario-summary">' + scenarioSummaryHtml(model, model.results[index]) + '</p>' +
     rules +
     addRule +
   '</article>';
@@ -1986,15 +1985,21 @@ function renderStatus(model) {
   }, 700);
 }
 
-function render() {
-  const model = buildModel();
+/** Everything outside the two lists you edit, scenarios and rate changes. */
+function renderResults(model) {
   renderSummary(model);
   renderComparison(model);
   renderSchedulePicker(model);
   renderSchedule(model);
   drawChart(model);
-  updateScenarioSummaries(model);
   renderStatus(model);
+}
+
+/** Refresh the figures. The lists stay as they are, so typing is not disturbed. */
+function render() {
+  const model = buildModel();
+  updateScenarioSummaries(model);
+  renderResults(model);
 }
 
 /**
@@ -2042,39 +2047,20 @@ function keepFocus(rebuild) {
   if (same) same.focus();
 }
 
-/** Full rebuild, including the scenario editor markup. */
+/** Refresh the figures and rebuild both lists, for when their rows change. */
 function renderAll() {
   const model = buildModel();
   keepFocus(function () {
     renderScenarios(model);
     renderRateChanges(model);
   });
-  renderSummary(model);
-  renderComparison(model);
-  renderSchedulePicker(model);
-  renderSchedule(model);
-  drawChart(model);
-  renderStatus(model);
+  renderResults(model);
 }
 
 /** Refresh the one-line summary on each scenario card without rebuilding it. */
 function updateScenarioSummaries(model) {
-  const cards = $('scenario-list').querySelectorAll('.scenario');
-  Array.prototype.forEach.call(cards, function (card, i) {
-    const res = model.results[i];
-    if (!res) return;
-    const el = card.querySelector('.scenario-summary');
-    if (!el) return;
-    if (res.run.error) {
-      el.innerHTML = '<span class="bad">' + escapeHtml(res.run.error) + '</span>';
-      return;
-    }
-    let text = 'Closes ' + monthLabel(model.startDate, res.run.lastMonth) +
-               ' · ' + formatPaise(res.run.totalInterest) + ' interest from here';
-    if (res.delta && res.delta.monthsSaved > 0) {
-      text += ' · <span class="good">' + formatMonths(res.delta.monthsSaved) + ' sooner</span>';
-    }
-    el.innerHTML = text;
+  $('scenario-list').querySelectorAll('.scenario-summary').forEach(function (el, i) {
+    el.innerHTML = scenarioSummaryHtml(model, model.results[i]);
   });
 }
 
