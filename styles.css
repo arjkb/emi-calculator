@@ -43,7 +43,9 @@
   --color-neutral-600: #7d7979;
   --color-neutral-700: #605d5d;
   --color-accent-100: #fff2ef;
-  --color-accent-600: #dd2b0f;
+  /* The accent behind text. A shade darker, because the page colour on the
+     accent itself is only 3.76:1, and small text needs 4.5:1. */
+  --color-accent-fill: #d2280d;
   --color-accent-700: #ae1800;
   --color-accent-800: #7c1405;
 
@@ -323,7 +325,7 @@ button:hover { background: color-mix(in srgb, var(--color-text) 7%, transparent)
 button:active { background: color-mix(in srgb, var(--color-text) 14%, transparent); }
 
 button.primary {
-  background: var(--color-accent);
+  background: var(--color-accent-fill);
   color: var(--color-bg);
   border-color: transparent;
   font-weight: var(--font-heading-weight);
@@ -332,8 +334,8 @@ button.primary {
   margin-top: 18px;
 }
 
-button.primary:hover { background: var(--color-accent-600); }
-button.primary:active { background: var(--color-accent-700); }
+button.primary:hover { background: var(--color-accent-700); }
+button.primary:active { background: var(--color-accent-800); }
 
 button.icon {
   border: none;
@@ -787,7 +789,7 @@ canvas:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2
 }
 
 .seg-opt:has(input:checked) {
-  background: var(--color-accent);
+  background: var(--color-accent-fill);
   color: var(--color-bg);
   font-weight: 600;
 }
