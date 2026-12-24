@@ -324,4 +324,56 @@ test('a rate change too steep for the EMI is still an error', function () {
   ok(/does not cover/.test(run.error), 'got ' + run.error);
 });
 
+test('an original loan that cannot work is an error, not a paid-off loan', function () {
+  [
+    [{ emiPaid: 1000 }, /does not cover/],
+    [{ years: 0 }, /tenure/],
+    [{ principal: 0 }, /sanctioned amount/]
+  ].forEach(function (c) {
+    [false, true].forEach(function (isFresh) {
+      const model = modelFor({ original: c[0], current: { isFresh: isFresh } });
+      const what = JSON.stringify(c[0]) + (isFresh ? ', brand new' : '');
+      ok(c[1].test(model.loanError), what + ': got ' + model.loanError);
+      equal(model.scheduledBalance, null, what);
+      model.results.forEach(function (res) { equal(res.run.error, model.loanError, what); });
+    });
+  });
+});
+
+test('plans still run from a typed balance when the original loan cannot work', function () {
+  const model = modelFor({ original: { years: 0 }, current: { outstanding: 4000000, emi: 45000 } });
+  ok(model.loanError, 'the original loan should still be reported');
+  equal(model.aheadBy, null);
+  equal(model.results[0].run.error, null);
+  ok(model.results[0].run.months > 0, 'the plan should have run');
+});
+
+test('a typed balance of zero is a paid-off loan, not an error', function () {
+  const run = modelFor({ current: { outstanding: 0 } }).results[0].run;
+  equal([run.error, run.months], [null, 0]);
+});
+
+/* ---- the chart ----------------------------------------------------------- */
+
+test('a chart with nothing to draw forgets the last one', function () {
+  const box = document.createElement('div');
+  box.innerHTML = '<canvas id="chart" style="display: block; width: 600px"></canvas>' +
+    '<div id="chart-readout"></div><div id="chart-legend"></div><p id="chart-status"></p>';
+  document.body.appendChild(box);
+  try {
+    bindChart();
+    drawChart(modelFor());
+    ok(chartView, 'the first chart should have been drawn');
+    drawChart(modelFor({ original: { years: 0 } }));
+    ['pointermove', 'pointerdown', 'pointerleave'].forEach(function (type) {
+      $('chart').dispatchEvent(new PointerEvent(type, { clientX: 300, clientY: 100 }));
+    });
+    equal(chartView, null);
+    equal(scrubPinned, false);
+    ok(/Nothing to chart/.test($('chart-legend').textContent), 'the old legend is still there');
+  } finally {
+    box.remove();
+  }
+});
+
 runTests();

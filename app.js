@@ -335,8 +335,9 @@ function formatINR(rupees) {
   return rupeeFormatter.format(rupees);
 }
 
+/** An amount for display. null means there is no figure to show. */
 function formatPaise(paise) {
-  return formatINR(toRupees(paise));
+  return paise == null ? '–' : formatINR(toRupees(paise));
 }
 
 function formatMonths(n) {
@@ -536,7 +537,14 @@ function buildModel() {
   });
 
   const asOfMonth = c.isFresh ? 0 : monthsBetween(o.startDate, c.asOfDate);
-  const scheduledBalance = original.error ? 0 : balanceAtMonth(original.rows, asOfMonth);
+
+  // Without a workable original loan there is no schedule, so no scheduled
+  // balance either. It has to be null: a balance of 0 means the loan is paid
+  // off, which is the opposite of what went wrong.
+  const loanError = principal <= 0 ? 'Enter the sanctioned amount of the original loan.'
+                : tenure <= 0 ? 'Enter a tenure for the original loan.'
+                : original.error;
+  const scheduledBalance = loanError ? null : balanceAtMonth(original.rows, asOfMonth);
 
   // Left blank, the outstanding follows the scheduled balance. The page then
   // opens on a loan that is exactly on schedule, and changing the sanctioned
@@ -551,7 +559,10 @@ function buildModel() {
   // original then moves both, instead of leaving a stale figure here.
   const currentRate = (c.isFresh || c.rate == null) ? o.rate : c.rate;
   const currentEmi = c.emi == null ? paidEmi : toPaise(c.emi);
-  const aheadBy = scheduledBalance - outstanding;
+  const aheadBy = loanError ? null : scheduledBalance - outstanding;
+
+  // The plans can still run from an outstanding balance you typed yourself.
+  const blockedBy = c.isFresh || outstandingIsAuto ? loanError : null;
 
   // Rate resets belong to the loan, not to a payoff plan: they happen whatever
   // you do. So every scenario gets them. That keeps the comparison fair, and
@@ -579,6 +590,7 @@ function buildModel() {
     ? remainingTerm : null;
 
   const results = state.scenarios.map(function (sc) {
+    if (blockedBy) return { scenario: sc, run: { rows: [], error: blockedBy } };
     const events = expandRules(rulesToPaise(sc.rules), asOfMonth, MAX_MONTHS).concat(rateEvents);
     const run = buildSchedule({
       balance: outstanding,
@@ -603,11 +615,13 @@ function buildModel() {
     paidEmi: paidEmi,
     contractual: contractual,
     original: original,
+    loanError: loanError,
     asOfMonth: asOfMonth,
     outstanding: outstanding,
     currentRate: currentRate,
     currentEmi: currentEmi,
-    remainingAtCurrentEmi: monthsFor(outstanding, monthlyRate(currentRate), currentEmi),
+    remainingAtCurrentEmi: blockedBy ? null
+      : monthsFor(outstanding, monthlyRate(currentRate), currentEmi),
     scheduledBalance: scheduledBalance,
     outstandingIsAuto: outstandingIsAuto,
     exceedsPrincipal: outstanding > principal,
@@ -1114,21 +1128,24 @@ function renderSummary(model) {
   }
   // The placeholder tracks the sanctioned amount, so changing the loan moves
   // the assumed outstanding with it.
-  $('cur-outstanding').placeholder = groupIndian(String(Math.round(toRupees(model.scheduledBalance))));
+  $('cur-outstanding').placeholder = model.loanError
+    ? '' : groupIndian(String(Math.round(toRupees(model.scheduledBalance))));
 
   // The help text repeats each default. A placeholder vanishes as soon as you
   // type, and not every screen reader reads it out.
   $('orig-emi-default').textContent = ', ' + formatPaise(model.contractualEmi);
-  $('cur-outstanding-default').textContent = ', ' + formatINR(Math.round(toRupees(model.scheduledBalance)));
+  $('cur-outstanding-default').textContent = model.loanError
+    ? '' : ', ' + formatPaise(model.scheduledBalance);
   $('cur-rate-default').textContent = ', ' + state.original.rate + '%';
   $('cur-emi-default').textContent = ', ' + formatPaise(model.paidEmi);
 
   const remaining = model.remainingAtCurrentEmi;
   $('cur-derived').innerHTML = state.current.isFresh
     ? 'Projecting from disbursal.'
-    : '<strong>' + model.asOfMonth + '</strong> EMIs paid so far. At ' +
-      formatPaise(model.currentEmi) + ' a month this balance takes ' +
-      '<strong>' + formatMonths(remaining) + '</strong> more to clear.';
+    : '<strong>' + model.asOfMonth + '</strong> EMIs paid so far.' +
+      (remaining == null ? '' : ' At ' +
+        formatPaise(model.currentEmi) + ' a month this balance takes ' +
+        '<strong>' + formatMonths(remaining) + '</strong> more to clear.');
 
   // The headline sits between two full-width rules, so the rule below it has
   // to come and go with the block itself. The wrapper carries `hidden`, not the
@@ -1144,6 +1161,13 @@ function renderSummary(model) {
   }
   headlineWrap.hidden = false;
   headlineRule.hidden = false;
+
+  if (model.loanError) {
+    headline.className = 'headline bad';
+    headline.innerHTML = '<p><strong>The original loan cannot be worked out.</strong> ' +
+      escapeHtml(model.loanError) + '</p>';
+    return;
+  }
 
   const ahead = model.aheadBy;
   const scheduled = 'The original schedule put you at ' + formatPaise(model.scheduledBalance) +
@@ -1300,7 +1324,7 @@ function scheduleHtml(model, res) {
     '</tr></thead>';
 
   const body = rows.map(function (row) {
-    const scheduled = model.original.error ? 0 : balanceAtMonth(model.original.rows, row.month);
+    const scheduled = model.loanError ? null : balanceAtMonth(model.original.rows, row.month);
     return '<tr>' +
       '<th scope="row">' + escapeHtml(row.label) + '</th>' +
       '<td>' + formatPaise(row.opening) + '</td>' +
@@ -1553,7 +1577,7 @@ function drawChart(model) {
 
   // Curves: the original trajectory plus one per scenario.
   const series = [];
-  if (!model.original.error) {
+  if (!model.loanError) {
     series.push({
       color: faint, dash: DASH_ORIGINAL, dashed: true, label: 'Original',
       points: model.original.rows.map(function (r) {
@@ -1567,7 +1591,14 @@ function drawChart(model) {
     res.run.rows.forEach(function (r) { points.push([r.month, r.closingBalance]); });
     series.push({ color: colorFor(i), dash: dashFor(i), label: res.scenario.name, points: points });
   });
-  if (!series.length) return;
+  if (!series.length) {
+    // Forget the last chart too, or moving the pointer would paint it again.
+    chartView = null;
+    $('chart-readout').hidden = true;
+    $('chart-legend').textContent = 'Nothing to chart: none of the plans can be worked out.';
+    canvas.setAttribute('aria-label', 'Outstanding balance over time. Nothing to chart.');
+    return;
+  }
 
   let maxMonth = 1, maxBalance = 1;
   series.forEach(function (s) {
@@ -1791,7 +1822,7 @@ function bindChart() {
   });
 
   canvas.addEventListener('pointerleave', function () {
-    if (scrubPinned) return;
+    if (scrubPinned || !chartView) return;
     scrubMonth = null;
     scrubNear = -1;
     drawChart(chartView.model);
@@ -1801,6 +1832,7 @@ function bindChart() {
   // A pin stays after the pointer leaves, so the figures can be read against
   // the tables below.
   canvas.addEventListener('pointerdown', function (ev) {
+    if (!chartView) return;
     scrubPinned = !scrubPinned;
     if (scrubPinned) scrubTo(ev); else { scrubMonth = null; scrubNear = -1; drawChart(chartView.model); }
   });
