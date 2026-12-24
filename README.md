@@ -142,6 +142,13 @@ Two things it does not model:
 | `index.html` | Markup. Plain script tag, no modules. |
 | `app.js` | Part 1 is the calculation engine. Part 2 is the interface. |
 | `styles.css` | Hand-written. Stacks below 700px. Dark mode. |
+| `tests.html` | Runs the tests. Not needed to use the app. |
+| `tests.js` | The tests. |
+
+## Running the tests
+
+Open `tests.html` in a browser. It loads `app.js`, runs every test and lists
+the results. There is nothing to install.
 
 ## The engine
 

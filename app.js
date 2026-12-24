@@ -1957,7 +1957,10 @@ function init() {
   });
 }
 
-document.addEventListener('DOMContentLoaded', init);
+document.addEventListener('DOMContentLoaded', function () {
+  // tests.html loads this file without the page around it.
+  if ($('scenario-list')) init();
+});
 
 // Exposed for console testing.
 window.emi = {

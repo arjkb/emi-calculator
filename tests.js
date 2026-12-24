@@ -1,0 +1,166 @@
+/*
+ * Loan payoff planner – tests. Open tests.html in a browser to run them.
+ *
+ * Copyright (C) 2026  Arjun Krishna Babu
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+'use strict';
+
+// app.js is a plain script, so everything it declares is in scope here.
+
+/* ---- a very small test runner ------------------------------------------ */
+
+const tests = [];
+
+function test(name, run) {
+  tests.push({ name: name, run: run });
+}
+
+function equal(actual, expected, what) {
+  const a = JSON.stringify(actual), e = JSON.stringify(expected);
+  if (a !== e) throw new Error((what ? what + ': ' : '') + 'expected ' + e + ', got ' + a);
+}
+
+function ok(condition, what) {
+  if (!condition) throw new Error(what);
+}
+
+function runTests() {
+  let failed = 0;
+  tests.forEach(function (t) {
+    const li = document.createElement('li');
+    li.textContent = t.name;
+    try {
+      t.run();
+    } catch (err) {
+      failed += 1;
+      li.className = 'fail';
+      li.textContent = 'FAILED: ' + t.name;
+      const pre = document.createElement('pre');
+      pre.textContent = err.message;
+      li.appendChild(pre);
+    }
+    document.getElementById('results').appendChild(li);
+  });
+  const summary = failed
+    ? failed + ' of ' + tests.length + ' tests failed'
+    : 'All ' + tests.length + ' tests passed';
+  document.getElementById('summary').textContent = summary;
+  document.title = summary;
+}
+
+/* ---- helpers ------------------------------------------------------------ */
+
+/**
+ * The model for the default loan, ₹50L at 8.5% over 20 years, 66 months in,
+ * with anything in `changes` laid over it. Its dates are fixed, so the results
+ * do not depend on the day the tests run.
+ */
+function modelFor(changes) {
+  changes = changes || {};
+  state.original = Object.assign({
+    principal: 5000000, rate: 8.5, years: 20, months: 0,
+    startDate: '2021-06-01', emiPaid: null
+  }, changes.original);
+  state.current = Object.assign({
+    isFresh: false, asOfDate: '2026-12-01', outstanding: null, rate: null, emi: null
+  }, changes.current);
+  state.rateChanges = changes.rateChanges || [];
+  state.scenarios = [
+    { id: 'baseline', name: 'Do nothing', rules: [] },
+    { id: 'plan', name: 'Plan', rules: changes.rules || [] }
+  ];
+  return buildModel();
+}
+
+/** The same "random" loans on every run, so a failure can be repeated. */
+function sampleLoans(count) {
+  let seed = 1;
+  const next = function () {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const loans = [];
+  for (let i = 0; i < count; i++) {
+    loans.push({
+      balance: toPaise(100000 + Math.floor(next() * 20000000)),
+      months: 12 + Math.floor(next() * 349),
+      rate: 5 + next() * 10
+    });
+  }
+  return loans;
+}
+
+/* ---- the engine --------------------------------------------------------- */
+
+test('the EMI matches the figure a bank quotes', function () {
+  equal(emiFor(toPaise(5000000), monthlyRate(8.5), 240), toPaise(43391));
+});
+
+test('300 loans each finish in exactly their stated tenure, at zero', function () {
+  sampleLoans(300).forEach(function (loan) {
+    const run = buildSchedule({
+      balance: loan.balance, annualRate: loan.rate, termMonths: loan.months,
+      emi: emiFor(loan.balance, monthlyRate(loan.rate), loan.months)
+    });
+    const what = JSON.stringify(loan);
+    equal(run.months, loan.months, what);
+    equal(run.rows[run.rows.length - 1].closingBalance, 0, what);
+  });
+});
+
+test('principal and prepayments add up to the starting balance', function () {
+  const events = expandRules([
+    { kind: 'recurring', amount: toPaise(5000), everyK: 3, startMonth: 2, endType: 'forever' },
+    { kind: 'oneoff', amount: toPaise(20000), month: 5 }
+  ]);
+  sampleLoans(300).forEach(function (loan) {
+    const run = buildSchedule({
+      balance: loan.balance, annualRate: loan.rate, termMonths: loan.months, events: events,
+      emi: emiFor(loan.balance, monthlyRate(loan.rate), loan.months)
+    });
+    const repaid = run.rows.reduce(function (sum, row) {
+      return sum + row.principal + row.prepayment;
+    }, 0);
+    equal(repaid, loan.balance, JSON.stringify(loan));
+  });
+});
+
+test('an extra payment every month is the same as a higher EMI', function () {
+  const balance = toPaise(5000000), emi = toPaise(43391), extra = toPaise(5000);
+  const withExtra = buildSchedule({
+    balance: balance, annualRate: 8.5, emi: emi,
+    events: expandRules([{ kind: 'recurring', amount: extra, everyK: 1, startMonth: 1, endType: 'forever' }])
+  });
+  const higherEmi = buildSchedule({ balance: balance, annualRate: 8.5, emi: emi + extra });
+  equal(withExtra.months, higherEmi.months);
+  equal(withExtra.totalInterest, higherEmi.totalInterest);
+});
+
+test('an EMI below the interest is an error, not an endless loop', function () {
+  const run = buildSchedule({ balance: toPaise(5000000), annualRate: 8.5, emi: toPaise(1000) });
+  ok(/does not cover/.test(run.error), 'got ' + run.error);
+});
+
+/* ---- the model ---------------------------------------------------------- */
+
+test('the default loan is on schedule and closes on its stated date', function () {
+  const model = modelFor();
+  equal(model.aheadBy, 0);
+  equal(model.results[0].run.lastMonth, 240);
+});
+
+runTests();
