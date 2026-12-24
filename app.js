@@ -1119,6 +1119,15 @@ function applyFieldEdit(el) {
 
 /* ---- summary panels --------------------------------------------------- */
 
+/** When a loan with no EMIs behind it starts, as a sentence. */
+function startText(startISO) {
+  const today = todayISO();
+  if (startISO === today) return 'This loan starts today.';
+  // ISO dates sort in date order as plain text.
+  return 'This loan ' + (startISO > today ? 'starts' : 'started') + ' on ' +
+         formatLongDate(startISO) + '.';
+}
+
 function renderSummary(model) {
   const contractualClose = model.contractual.error
     ? '–' : monthLabel(model.startDate, model.contractual.lastMonth);
@@ -1192,9 +1201,19 @@ function renderSummary(model) {
   }
 
   const ahead = model.aheadBy;
-  const scheduled = 'The original schedule put you at ' + formatPaise(model.scheduledBalance) +
-                  ' after ' + model.asOfMonth + ' months.';
+  const scheduled = model.asOfMonth === 0
+    ? 'No EMIs are due yet, so the original schedule has the full ' +
+      formatPaise(model.scheduledBalance) + ' outstanding.'
+    : 'The original schedule put you at ' + formatPaise(model.scheduledBalance) +
+      ' after ' + model.asOfMonth + (model.asOfMonth === 1 ? ' month.' : ' months.');
 
+  if (model.outstandingIsAuto && model.asOfMonth === 0) {
+    headline.className = 'headline';
+    headline.innerHTML = '<p><strong>' + startText(model.startDate) + '</strong> ' +
+      'No EMIs are due yet, so the full ' + formatPaise(model.scheduledBalance) +
+      ' is outstanding. If yours started earlier, change “Disbursed on” above.</p>';
+    return;
+  }
   if (model.outstandingIsAuto) {
     headline.className = 'headline';
     headline.innerHTML = '<p><strong>Assuming you are exactly on schedule.</strong> ' + scheduled +

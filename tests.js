@@ -260,6 +260,12 @@ test('the day of the month never changes a label', function () {
   }
 });
 
+test('a loan with no EMIs yet says when it starts', function () {
+  equal(startText(todayISO()), 'This loan starts today.');
+  equal(startText('2020-03-05'), 'This loan started on 5 Mar 2020.');
+  equal(startText('2999-03-05'), 'This loan starts on 5 Mar 2999.');
+});
+
 test('an unreadable start date falls back to a month number', function () {
   equal(monthLabel('', 7), 'Month 7');
 });
