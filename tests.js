@@ -482,4 +482,57 @@ test('date labels fit inside the chart without touching', function () {
   });
 });
 
+/* ---- keyboard focus ------------------------------------------------------ */
+
+/** Focus a control, make a change, rebuild the lists, and say where focus went. */
+function focusAfter(selector, change) {
+  const box = document.createElement('div');
+  box.innerHTML = '<div id="scenario-list"></div><ul id="rate-change-list"></ul>' +
+    '<p id="rate-change-note"></p><button id="add-rate-change"></button>';
+  document.body.appendChild(box);
+  const draw = function () {
+    const model = buildModel();
+    renderScenarios(model);
+    renderRateChanges(model);
+  };
+  try {
+    modelFor({
+      rules: [{ id: 'r1', kind: 'recurring', amount: 5000, everyK: 1, startMonth: 1, endType: 'forever', endValue: 12 },
+              { id: 'r2', kind: 'oneoff', amount: 5000, month: 1, mode: 'tenure' }],
+      rateChanges: [{ id: 'c1', month: 12, rate: 9, mode: 'keep' }]
+    });
+    draw();
+    box.querySelector(selector).focus();
+    change();
+    keepFocus(draw);
+    const el = document.activeElement;
+    const card = el.closest('.scenario'), rule = el.closest('.rule');
+    return [card && card.dataset.sid, rule && rule.dataset.rid,
+            el.dataset.action || el.dataset.field || el.id || el.tagName];
+  } finally {
+    box.remove();
+  }
+}
+
+test('focus stays on the same control after a rebuild', function () {
+  const nothing = function () {};
+  equal(focusAfter('[data-rid=r2] [data-field=mode]', nothing), ['plan', 'r2', 'mode']);
+  equal(focusAfter('[data-sid=plan] [data-action=duplicate]', nothing), ['plan', null, 'duplicate']);
+  equal(focusAfter('[data-sid=plan] [data-action=add-oneoff]', function () {
+    state.scenarios[1].rules.push(defaultRule('oneoff'));
+  }), ['plan', null, 'add-oneoff']);
+});
+
+test('focus moves close by when its control is removed', function () {
+  equal(focusAfter('[data-rid=r1] [data-action=remove-rule]', function () {
+    state.scenarios[1].rules.shift();
+  }), ['plan', null, 'add-recurring']);
+  equal(focusAfter('[data-sid=plan] [data-action=remove-scenario]', function () {
+    state.scenarios.pop();
+  }), ['baseline', null, 'ARTICLE']);
+  equal(focusAfter('[data-rid=c1] [data-action=remove-rate]', function () {
+    state.rateChanges = [];
+  }), [null, null, 'add-rate-change']);
+});
+
 runTests();

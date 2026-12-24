@@ -994,7 +994,8 @@ function scenarioHtml(sc, model, index) {
     '<button data-action="add-oneoff">+ One-off prepayment</button>' +
   '</div>';
 
-  return '<article class="scenario" data-sid="' + sc.id + '"' +
+  // tabindex lets keepFocus land on a card; it does not add a tab stop.
+  return '<article class="scenario" tabindex="-1" data-sid="' + sc.id + '"' +
     ' aria-label="' + escapeHtml(sc.name) + '">' +
     '<header>' +
       '<span class="swatch" aria-hidden="true" style="background:' + colorFor(index) + '"></span>' +
@@ -1977,11 +1978,58 @@ function render() {
   renderStatus(model);
 }
 
+/**
+ * Rebuild the scenario and rate-change lists without losing the keyboard's
+ * place. Replacing the markup takes the focused control with it, and the
+ * browser then starts again from the top of the page.
+ *
+ * Focus goes back to the same control. If that was removed, it goes to
+ * something close by that does no harm when Enter is pressed twice.
+ */
+function keepFocus(rebuild) {
+  const el = document.activeElement;
+  const list = el && el.closest('#scenario-list, #rate-change-list');
+  if (!list) {
+    rebuild();
+    return;
+  }
+  const card = el.closest('.scenario');
+  const cardIndex = Array.prototype.indexOf.call(list.children, card);
+  const rule = el.closest('.rule');
+  const control = el.dataset.action ? '[data-action="' + el.dataset.action + '"]'
+                : el.dataset.field ? '[data-field="' + el.dataset.field + '"]' : null;
+
+  rebuild();
+
+  let scope = list;
+  if (card) {
+    scope = list.querySelector('.scenario[data-sid="' + card.dataset.sid + '"]');
+    if (!scope) {
+      // The baseline comes first and cannot be removed, so there is always a
+      // card before the one that went.
+      list.children[cardIndex - 1].focus();
+      return;
+    }
+  }
+  if (rule) {
+    const addButton = card ? scope.querySelector('[data-action="add-recurring"]') : $('add-rate-change');
+    scope = scope.querySelector('.rule[data-rid="' + rule.dataset.rid + '"]');
+    if (!scope) {
+      addButton.focus();
+      return;
+    }
+  }
+  const same = control ? scope.querySelector(control) : scope;
+  if (same) same.focus();
+}
+
 /** Full rebuild, including the scenario editor markup. */
 function renderAll() {
   const model = buildModel();
-  renderScenarios(model);
-  renderRateChanges(model);
+  keepFocus(function () {
+    renderScenarios(model);
+    renderRateChanges(model);
+  });
   renderSummary(model);
   renderComparison(model);
   renderSchedulePicker(model);
