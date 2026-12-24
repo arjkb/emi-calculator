@@ -432,25 +432,54 @@ test('a new rate change starts from the rate in use', function () {
 
 /* ---- the chart ----------------------------------------------------------- */
 
-test('a chart with nothing to draw forgets the last one', function () {
+/** Put a chart of the given width on the page while `run` uses it. */
+function withChart(width, run) {
   const box = document.createElement('div');
-  box.innerHTML = '<canvas id="chart" style="display: block; width: 600px"></canvas>' +
+  box.innerHTML = '<canvas id="chart" style="display: block; width: ' + width + 'px"></canvas>' +
     '<div id="chart-readout"></div><div id="chart-legend"></div><p id="chart-status"></p>';
   document.body.appendChild(box);
   try {
+    run($('chart'));
+  } finally {
+    box.remove();
+  }
+}
+
+test('a chart with nothing to draw forgets the last one', function () {
+  withChart(600, function (canvas) {
     bindChart();
     drawChart(modelFor());
     ok(chartView, 'the first chart should have been drawn');
     drawChart(modelFor({ original: { years: 0 } }));
     ['pointermove', 'pointerdown', 'pointerleave'].forEach(function (type) {
-      $('chart').dispatchEvent(new PointerEvent(type, { clientX: 300, clientY: 100 }));
+      canvas.dispatchEvent(new PointerEvent(type, { clientX: 300, clientY: 100 }));
     });
     equal(chartView, null);
     equal(scrubPinned, false);
     ok(/Nothing to chart/.test($('chart-legend').textContent), 'the old legend is still there');
-  } finally {
-    box.remove();
-  }
+  });
+});
+
+test('date labels fit inside the chart without touching', function () {
+  [1200, 600, 335, 280].forEach(function (width) {
+    [5, 10, 20, 30].forEach(function (years) {
+      withChart(width, function (canvas) {
+        const ctx = canvas.getContext('2d');
+        const labels = [];
+        ctx.fillText = function (text, x) {
+          const half = ctx.measureText(text).width / 2;
+          if (/^[A-Z][a-z]{2} \d{4}$/.test(text)) labels.push([x - half, x + half]);
+        };
+        drawChart(modelFor({ original: { years: years, startDate: '2026-12-24' } }));
+        const what = years + ' years at ' + width + 'px';
+        ok(labels.length > 1, what + ': only ' + labels.length + ' labels');
+        labels.forEach(function (label, i) {
+          ok(label[1] <= width, what + ': label ' + i + ' runs off the edge');
+          ok(i === 0 || label[0] > labels[i - 1][1], what + ': label ' + i + ' overlaps');
+        });
+      });
+    });
+  });
 });
 
 runTests();

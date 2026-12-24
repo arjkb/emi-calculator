@@ -1684,9 +1684,17 @@ function drawChart(model) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   const yearStep = maxMonth > 180 ? 60 : maxMonth > 60 ? 24 : 12;
+  let labelledTo = -Infinity;
   for (let m = 0; m <= maxMonth; m += yearStep) {
+    const label = monthLabel(model.startDate, m);
+    const half = ctx.measureText(label).width / 2;
+    // The last tick can sit at the right-hand edge, so its label is pulled back
+    // to fit. On a narrow screen that can leave it no room, so it is skipped.
+    const middle = Math.min(x(m), cssWidth - half);
+    if (middle - half < labelledTo + 4) continue;
+    labelledTo = middle + half;
     ctx.globalAlpha = 0.65;
-    ctx.fillText(monthLabel(model.startDate, m), x(m), pad.top + h + 8);
+    ctx.fillText(label, middle, pad.top + h + 8);
     ctx.globalAlpha = 1;
   }
 
