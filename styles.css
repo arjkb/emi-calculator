@@ -40,8 +40,6 @@
      rows does not. Keeping them apart is what lets the dividers stay soft. */
   --color-border: color-mix(in srgb, #201e1d 55%, transparent);
 
-  --color-neutral-600: #7d7979;
-  --color-neutral-700: #605d5d;
   --color-accent-100: #fff2ef;
   /* The accent behind text. A shade darker, because the page colour on the
      accent itself is only 3.76:1, and small text needs 4.5:1. */
@@ -54,15 +52,12 @@
      the page ground and the card surface. */
   --ink-70: color-mix(in srgb, var(--color-text) 70%, transparent);
   --ink-65: color-mix(in srgb, var(--color-text) 65%, transparent);
-  --ink-15: color-mix(in srgb, var(--color-text) 15%, transparent);
 
   --font-heading-weight: 800;
   --font-body: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
-  --space-4: 16px;
   --space-6: 24px;
   --space-8: 32px;
 

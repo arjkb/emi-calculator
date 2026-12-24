@@ -2093,7 +2093,6 @@ function bindTooltipDismissal() {
 }
 
 function init() {
-  readPalette();
   fillInputs();
   bindInputs();
   bindScenarioList();
@@ -2125,11 +2124,6 @@ function init() {
   });
 
   window.addEventListener('resize', function () { drawChart(buildModel()); });
-  const scheme = window.matchMedia('(prefers-color-scheme: dark)');
-  scheme.addEventListener('change', function () {
-    readPalette();
-    renderAll();
-  });
 }
 
 document.addEventListener('DOMContentLoaded', function () {
