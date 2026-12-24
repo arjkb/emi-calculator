@@ -556,9 +556,11 @@ function buildModel() {
                   : toPaise(c.outstanding);
 
   // Left blank, the current rate follows the original rate. Changing the
-  // original then moves both, instead of leaving a stale figure here.
+  // original then moves both, instead of leaving a stale figure here. The EMI
+  // works the same way. A brand-new loan ignores both boxes, which are greyed
+  // out but can still hold a figure typed earlier.
   const currentRate = (c.isFresh || c.rate == null) ? o.rate : c.rate;
-  const currentEmi = c.emi == null ? paidEmi : toPaise(c.emi);
+  const currentEmi = (c.isFresh || c.emi == null) ? paidEmi : toPaise(c.emi);
   const aheadBy = loanError ? null : scheduledBalance - outstanding;
 
   // The plans can still run from an outstanding balance you typed yourself.
@@ -738,8 +740,7 @@ function fillInputs() {
 /* ---- scenario editor -------------------------------------------------- */
 
 function defaultRateChange() {
-  const rate = state.current.rate == null ? state.original.rate : state.current.rate;
-  return { id: makeId(), month: 12, rate: rate + 0.5, mode: 'keep' };
+  return { id: makeId(), month: 12, rate: buildModel().currentRate + 0.5, mode: 'keep' };
 }
 
 function defaultRule(kind) {

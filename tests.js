@@ -353,6 +353,22 @@ test('a typed balance of zero is a paid-off loan, not an error', function () {
   equal([run.error, run.months], [null, 0]);
 });
 
+test('a brand-new loan ignores the greyed-out current figures', function () {
+  const typed = { isFresh: true, asOfDate: '2030-01-01', outstanding: 100000, rate: 12, emi: 60000 };
+  const summary = function (model) {
+    const run = model.results[0].run;
+    return [model.outstanding, model.currentRate, model.currentEmi, run.lastMonth, run.totalInterest];
+  };
+  equal(summary(modelFor({ current: typed })), summary(modelFor({ current: { isFresh: true } })));
+});
+
+test('a new rate change starts from the rate in use', function () {
+  modelFor({ current: { rate: 9 } });
+  equal(defaultRateChange().rate, 9.5);
+  modelFor({ current: { rate: 9, isFresh: true } });
+  equal(defaultRateChange().rate, 9, 'brand new, so half a point over the original 8.5');
+});
+
 /* ---- the chart ----------------------------------------------------------- */
 
 test('a chart with nothing to draw forgets the last one', function () {
