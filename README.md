@@ -80,8 +80,10 @@ monthly rows, then press *Print or save as PDF*. The report has your loan
 details, the scenario's extra payments, what it saves, and its full schedule.
 It uses the browser's own print window, so choose "Save as PDF" there to keep a
 copy. The browser's print shortcut gives the same report. It ends with a notice
-that the figures come with no warranty and are the reader's to check. To
-change the notice, edit the text in `notices.js`.
+that the figures come with no warranty and are the reader's to check. Firefox
+and Chrome also print a one-line version on the earlier pages of the schedule.
+Safari does not, and it prints the column headings only once. To change either
+notice, edit the text in `notices.js`.
 
 ## Reading the table
 

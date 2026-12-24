@@ -1351,10 +1351,16 @@ function renderSchedule(model) {
   $('schedule').innerHTML = scheduleHtml(model, selectedResult(model));
 }
 
-/** Contents of the schedule table, shared by the page and the printed report. */
-function scheduleHtml(model, res) {
+/**
+ * Contents of the schedule table, shared by the page and the printed report.
+ * `endRow` is an extra row for the report, kept on the same printed page as the
+ * last row of the schedule.
+ */
+function scheduleHtml(model, res, endRow) {
+  endRow = endRow || '';
   if (res.run.error) {
-    return '<tbody><tr><td class="bad">' + escapeHtml(res.run.error) + '</td></tr></tbody>';
+    return '<tbody><tr><td class="bad" colspan="8">' + escapeHtml(res.run.error) + '</td></tr>' +
+      endRow + '</tbody>';
   }
 
   const rows = state.scheduleView === 'monthly'
@@ -1395,9 +1401,10 @@ function scheduleHtml(model, res) {
       '<td class="strong">' + formatPaise(row.closing) + '</td>' +
       '<td class="dim">' + formatPaise(scheduled) + '</td>' +
     '</tr>';
-  }).join('');
+  });
 
-  return head + '<tbody>' + body + '</tbody>';
+  return head + '<tbody>' + body.slice(0, -1).join('') + '</tbody>' +
+    '<tbody class="schedule-end">' + body.slice(-1).join('') + endRow + '</tbody>';
 }
 
 function aggregateByYear(rows, startISO) {
@@ -1467,7 +1474,7 @@ function factsHtml(title, facts) {
   }).join('') + '</dl></section>';
 }
 
-/** What prints. The text of the notice is in notices.js. */
+/** What prints. The text of the two notices is in notices.js. */
 function reportHtml(model) {
   const o = state.original;
   const isFresh = state.current.isFresh;
@@ -1522,6 +1529,16 @@ function reportHtml(model) {
     outcome = '<div class="report-outcome">' + factsHtml('Outcome', facts) + '</div>';
   }
 
+  // A table row, so that it comes before the table's last footer, which the print
+  // styles cut off. See .report-schedule.
+  const notes = '<tr class="report-end"><td colspan="8"><p class="report-note">' +
+      (outcome && res.scenario.id !== 'baseline'
+        ? 'Savings are measured against making no extra payments. ' : '') +
+      (outcome ? 'Original is the balance on the original schedule. ' : '') +
+      'This is a projection, ' +
+      'not a statement from your lender.</p>' +
+    '<p class="report-note">' + escapeHtml(NOTICES.full) + '</p></td></tr>';
+
   return '<h1>Loan summary</h1>' +
     '<p class="report-date">Prepared on ' + formatLongDate(todayISO()) + '</p>' +
     '<div class="report-facts">' +
@@ -1534,14 +1551,8 @@ function reportHtml(model) {
     '</ul></section>' +
     outcome +
     '<h2>Repayment schedule, ' + state.scheduleView + '</h2>' +
-    '<table>' + scheduleHtml(model, res) + '</table>' +
-    '<p class="report-note">' +
-      (outcome && res.scenario.id !== 'baseline'
-        ? 'Savings are measured against making no extra payments. ' : '') +
-      (outcome ? 'Original is the balance on the original schedule. ' : '') +
-      'This is a projection, ' +
-      'not a statement from your lender.</p>' +
-    '<p class="report-note">' + escapeHtml(NOTICES.full) + '</p>';
+    '<div class="report-schedule"><table>' + scheduleHtml(model, res, notes) +
+    '<tfoot><tr><td colspan="8">' + escapeHtml(NOTICES.short) + '</td></tr></tfoot></table></div>';
 }
 
 function bindReport() {

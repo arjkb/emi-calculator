@@ -570,18 +570,28 @@ test('focus moves close by when its control is removed', function () {
   }), [null, null, 'add-rate-change']);
 });
 
-/** What the printed report says, as plain text, for a model from modelFor. */
-function reportText(changes) {
+/** The printed report, as an element, for a model from modelFor. */
+function reportBox(changes) {
   const box = document.createElement('div');
   box.innerHTML = reportHtml(modelFor(changes));
-  return box.textContent;
+  return box;
 }
 
 test('the printed report always ends with the no-warranty notice', function () {
-  ok(reportText({}).endsWith(NOTICES.full), 'missing from a normal report');
-  const failed = reportText({ original: { emiPaid: 1000 } });
-  ok(/does not cover/.test(failed), 'expected an error in this report');
-  ok(failed.endsWith(NOTICES.full), 'missing from a report with an error');
+  const notice = function (box) { return box.querySelector('table .report-end').textContent; };
+  ok(notice(reportBox({})).endsWith(NOTICES.full), 'missing from a normal report');
+  const failed = reportBox({ original: { emiPaid: 1000 } });
+  ok(/does not cover/.test(failed.textContent), 'expected an error in this report');
+  ok(notice(failed).endsWith(NOTICES.full), 'missing from a report with an error');
+});
+
+test('the short notice spans the foot of the printed schedule only', function () {
+  const box = reportBox({});
+  const cell = box.querySelector('table tfoot td');
+  equal(cell.textContent, NOTICES.short);
+  equal(cell.colSpan, box.querySelectorAll('table thead th').length, 'columns spanned');
+  const model = buildModel();
+  ok(!/<tfoot/.test(scheduleHtml(model, model.results[0])), 'it should not be in the schedule on screen');
 });
 
 runTests();
