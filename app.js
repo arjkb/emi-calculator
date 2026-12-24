@@ -1467,6 +1467,7 @@ function factsHtml(title, facts) {
   }).join('') + '</dl></section>';
 }
 
+/** What prints. The text of the notice is in notices.js. */
 function reportHtml(model) {
   const o = state.original;
   const isFresh = state.current.isFresh;
@@ -1539,7 +1540,8 @@ function reportHtml(model) {
         ? 'Savings are measured against making no extra payments. ' : '') +
       (outcome ? 'Original is the balance on the original schedule. ' : '') +
       'This is a projection, ' +
-      'not a statement from your lender.</p>';
+      'not a statement from your lender.</p>' +
+    '<p class="report-note">' + escapeHtml(NOTICES.full) + '</p>';
 }
 
 function bindReport() {

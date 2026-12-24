@@ -570,4 +570,18 @@ test('focus moves close by when its control is removed', function () {
   }), [null, null, 'add-rate-change']);
 });
 
+/** What the printed report says, as plain text, for a model from modelFor. */
+function reportText(changes) {
+  const box = document.createElement('div');
+  box.innerHTML = reportHtml(modelFor(changes));
+  return box.textContent;
+}
+
+test('the printed report always ends with the no-warranty notice', function () {
+  ok(reportText({}).endsWith(NOTICES.full), 'missing from a normal report');
+  const failed = reportText({ original: { emiPaid: 1000 } });
+  ok(/does not cover/.test(failed), 'expected an error in this report');
+  ok(failed.endsWith(NOTICES.full), 'missing from a report with an error');
+});
+
 runTests();

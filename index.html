@@ -217,7 +217,9 @@
 <!-- The ?v= makes a reload actually fetch these. Without it a browser can
      serve a cached app.js against a fresh index.html, and the page then
      half-works in ways that look like real bugs. Bump the number when you
-     change either file. -->
-<script src="app.js?v=21"></script>
+     change either file. notices.js has none, so that its text can be edited
+     on its own; at worst an old notice prints until the cache clears. -->
+<script src="notices.js"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 # Loan payoff planner
 
 A calculator for Indian home and car loans, using monthly reducing balance.
-No frameworks, no build step, no dependencies. Three files and a browser.
+No frameworks, no build step, no dependencies. Four files and a browser.
 
 > **Built with AI.** This project was written with a lot of help from AI coding
 > tools. The maths has been checked, but do your own sums before acting on
@@ -79,7 +79,9 @@ balance at that month, and click to pin it.
 monthly rows, then press *Print or save as PDF*. The report has your loan
 details, the scenario's extra payments, what it saves, and its full schedule.
 It uses the browser's own print window, so choose "Save as PDF" there to keep a
-copy. The browser's print shortcut gives the same report.
+copy. The browser's print shortcut gives the same report. It ends with a notice
+that the figures come with no warranty and are the reader's to check. To
+change the notice, edit the text in `notices.js`.
 
 ## Reading the table
 
@@ -146,6 +148,7 @@ Two things it does not model:
 |---|---|
 | `index.html` | Markup. Plain script tag, no modules. |
 | `app.js` | Part 1 is the calculation engine. Part 2 is the interface. |
+| `notices.js` | The no-warranty text on the printed report, and nothing else. |
 | `styles.css` | Hand-written. Stacks below 760px. |
 | `tests.html` | Runs the tests. Not needed to use the app. |
 | `tests.js` | The tests. |
