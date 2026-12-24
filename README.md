@@ -71,6 +71,12 @@ The baseline takes no extra payments, because it sets what "saved" means.
 The chart is scrubbable: move across it for a guide line and every plan's
 balance at that month, and click to pin it.
 
+**Printing or saving a PDF.** Under *Schedule*, pick a scenario and yearly or
+monthly rows, then press *Print or save as PDF*. The report has your loan
+details, the scenario's extra payments, what it saves, and its full schedule.
+It uses the browser's own print window, so choose "Save as PDF" there to keep a
+copy. The browser's print shortcut gives the same report.
+
 ## Reading the table
 
 Two columns are easy to misread.

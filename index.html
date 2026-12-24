@@ -23,7 +23,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loan payoff planner</title>
-<link rel="stylesheet" href="styles.css?v=2">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 
@@ -189,7 +189,10 @@
         <label class="seg-opt"><input autocomplete="off" type="radio" name="schedule-view" value="yearly" checked> Yearly</label>
         <label class="seg-opt"><input autocomplete="off" type="radio" name="schedule-view" value="monthly"> Monthly</label>
       </span>
+      <button id="print-report" aria-describedby="print-report-help">Print or save as PDF</button>
     </div>
+    <p class="muted" id="print-report-help">The PDF has your loan details and the schedule
+      chosen here. To save it, pick “Save as PDF” in the print window.</p>
     <div class="table-wrap">
       <table id="schedule"></table>
     </div>
@@ -208,10 +211,13 @@
 
 </div>
 
+<!-- Printed in place of the page above. Filled in by app.js. -->
+<div id="report"></div>
+
 <!-- The ?v= makes a reload actually fetch these. Without it a browser can
      serve a cached app.js against a fresh index.html, and the page then
      half-works in ways that look like real bugs. Bump the number when you
      change either file. -->
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

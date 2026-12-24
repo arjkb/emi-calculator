@@ -832,3 +832,69 @@ canvas:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2
   .controls { gap: var(--space-3); }
   .controls select { width: 100%; }
 }
+
+/* ---- printed report ---- */
+
+/* Printing swaps the page for #report, which app.js fills in. */
+#report { display: none; }
+
+@media print {
+  @page { margin: 14mm; }
+
+  body { background: #fff; font-size: 9.5pt; line-height: 1.45; }
+  .page { display: none; }
+  #report { display: block; }
+
+  #report h1 {
+    font-weight: var(--font-heading-weight);
+    font-size: 18pt;
+    line-height: 1.2;
+    margin: 0;
+  }
+
+  #report h2 {
+    font-size: 9pt;
+    margin: 16pt 0 6pt;
+    padding-bottom: 3pt;
+    border-bottom: 1.5pt solid var(--color-divider);
+    break-after: avoid;
+  }
+
+  #report section { break-inside: avoid; }
+  #report .report-date, #report .report-note { margin: 3pt 0 0; color: var(--ink-70); }
+  #report .report-note { margin-top: 10pt; font-size: 8pt; }
+
+  /* The name is the reader's own text, so keep it as they typed it. */
+  #report .report-name { text-transform: none; letter-spacing: 0; }
+
+  #report .report-facts, #report .report-outcome dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24pt;
+  }
+
+  #report dl { margin: 0; }
+  #report dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12pt;
+    padding: 1.5pt 0;
+  }
+  #report dt { color: var(--ink-70); }
+  #report dd { margin: 0; font-weight: 600; text-align: right; }
+
+  #report ul { margin: 0; padding-left: 14pt; }
+  #report li, #report h2 { overflow-wrap: anywhere; }
+
+  /* The heading row repeats on every page, and no row splits across two. */
+  #report table { font-size: 8pt; }
+  #report thead { display: table-header-group; }
+  #report tr { break-inside: avoid; }
+  #report thead th { font-size: 7pt; letter-spacing: 0.04em; }
+  #report th, #report td { padding: 3pt 4pt; }
+  #report td.strong { font-weight: 600; }
+
+  /* Column tooltips mean nothing on paper. */
+  #report th[data-tip]::before, #report th[data-tip]::after { content: none; }
+  #report .sr-only { display: none; }
+}

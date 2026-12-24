@@ -1228,17 +1228,21 @@ function renderSchedulePicker(model) {
   }).join('');
 }
 
-function renderSchedule(model) {
-  let index = 0;
-  for (let i = 0; i < state.scenarios.length; i++) {
-    if (state.scenarios[i].id === state.scheduleScenario) index = i;
-  }
-  const res = model.results[index];
-  const table = $('schedule');
+/** The result for the scenario picked in the Schedule section. */
+function selectedResult(model) {
+  return model.results.filter(function (res) {
+    return res.scenario.id === state.scheduleScenario;
+  })[0] || model.results[0];
+}
 
+function renderSchedule(model) {
+  $('schedule').innerHTML = scheduleHtml(model, selectedResult(model));
+}
+
+/** Contents of the schedule table, shared by the page and the printed report. */
+function scheduleHtml(model, res) {
   if (res.run.error) {
-    table.innerHTML = '<tbody><tr><td class="bad">' + escapeHtml(res.run.error) + '</td></tr></tbody>';
-    return;
+    return '<tbody><tr><td class="bad">' + escapeHtml(res.run.error) + '</td></tr></tbody>';
   }
 
   const rows = state.scheduleView === 'monthly'
@@ -1281,7 +1285,7 @@ function renderSchedule(model) {
     '</tr>';
   }).join('');
 
-  table.innerHTML = head + '<tbody>' + body + '</tbody>';
+  return head + '<tbody>' + body + '</tbody>';
 }
 
 function aggregateByYear(rows, startISO) {
@@ -1306,6 +1310,145 @@ function aggregateByYear(rows, startISO) {
     bucket.month = row.month;
   });
   return out;
+}
+
+/* ---- printed report ------------------------------------------------------ */
+
+// The PDF comes from the browser's own print window, so there is no library to
+// load. #report is hidden on screen, and the print styles show it in place of
+// the page. It is built on beforeprint, so Ctrl+P gives the same report as the
+// button.
+
+/** A month counted from now, as '3 (Sep 2026)'. */
+function monthFromNow(model, month) {
+  return month + ' (' + monthLabel(model.startDate, model.asOfMonth + month) + ')';
+}
+
+/** A scenario rule in words. On the page the same sentence is made of inputs. */
+function ruleText(model, rule) {
+  const amount = formatINR(rule.amount);
+  if (rule.kind === 'oneoff') {
+    return 'Prepay ' + amount + ' in month ' + monthFromNow(model, rule.month) + ', ' +
+           (rule.mode === 'emi' ? 'lowering the EMI' : 'shortening the tenure') + '.';
+  }
+  let text = 'Pay an extra ' + amount + ' every ' +
+             (rule.everyK === 1 ? 'month' : rule.everyK + ' months') +
+             ', starting month ' + monthFromNow(model, rule.startMonth);
+  if (rule.endType === 'count') {
+    text += ', for ' + rule.endValue + (rule.endValue === 1 ? ' payment' : ' payments');
+  } else if (rule.endType === 'until') {
+    text += ', until month ' + monthFromNow(model, rule.endValue);
+  } else {
+    text += ', until the loan closes';
+  }
+  return text + '.';
+}
+
+function rateChangeText(model, rc) {
+  return 'Rate changes to ' + rc.rate + '% a year in month ' + monthFromNow(model, rc.month) + ', ' +
+         (rc.mode === 'recompute' ? 'recomputing the EMI' : 'keeping the EMI') + '.';
+}
+
+/** A titled list of [label, value] pairs. */
+function factsHtml(title, facts) {
+  return '<section><h2>' + escapeHtml(title) + '</h2><dl>' + facts.map(function (fact) {
+    return '<div><dt>' + escapeHtml(fact[0]) + '</dt><dd>' + escapeHtml(fact[1]) + '</dd></div>';
+  }).join('') + '</dl></section>';
+}
+
+function reportHtml(model) {
+  const o = state.original;
+  const isFresh = state.current.isFresh;
+  const res = selectedResult(model);
+  const run = res.run;
+
+  const loan = [
+    ['Sanctioned amount', formatPaise(model.principal)],
+    ['Rate', o.rate + '% a year'],
+    ['Tenure', formatMonths(model.tenure)],
+    ['Disbursed on', formatLongDate(o.startDate)],
+    ['Contractual EMI', formatPaise(model.contractualEmi)]
+  ];
+  if (model.paidEmi !== model.contractualEmi) {
+    loan.push(['EMI actually paid', formatPaise(model.paidEmi)]);
+  }
+
+  const now = isFresh
+    ? [['Projected from', 'Disbursal']]
+    : [
+        ['As of', formatLongDate(state.current.asOfDate)],
+        ['EMIs paid so far', String(model.asOfMonth)]
+      ];
+  now.push(
+    [model.outstandingIsAuto ? 'Outstanding (assumed on schedule)' : 'Outstanding balance',
+     formatPaise(model.outstanding)],
+    ['Current rate', model.currentRate + '% a year'],
+    ['Current EMI', formatPaise(model.currentEmi)]
+  );
+  if (!isFresh && !model.outstandingIsAuto && Math.abs(model.aheadBy) >= 100) {
+    now.push([model.aheadBy > 0 ? 'Ahead of schedule by' : 'Behind schedule by',
+              formatPaise(Math.abs(model.aheadBy))]);
+  }
+
+  const plan = res.scenario.rules.map(function (rule) { return ruleText(model, rule); });
+  if (!plan.length) plan.push('No extra payments.');
+  state.rateChanges.forEach(function (rc) { plan.push(rateChangeText(model, rc)); });
+
+  let outcome = '';
+  if (!run.error) {
+    const facts = [
+      ['Loan closes', monthLabel(model.startDate, run.lastMonth)],
+      ['Time remaining', formatMonths(run.months)],
+      ['Interest from here', formatPaise(run.totalInterest)],
+      ['Total outlay from here', formatPaise(run.totalPaid)]
+    ];
+    if (run.totalExtra) facts.push(['Extra payments', formatPaise(run.totalExtra)]);
+    if (res.delta && res.scenario.id !== 'baseline') {
+      facts.push(['Interest saved', formatPaise(res.delta.interestSaved)],
+                 ['Time saved', formatMonths(res.delta.monthsSaved)]);
+    }
+    outcome = '<div class="report-outcome">' + factsHtml('Outcome', facts) + '</div>';
+  }
+
+  return '<h1>Loan summary</h1>' +
+    '<p class="report-date">Prepared on ' + formatLongDate(todayISO()) + '</p>' +
+    '<div class="report-facts">' +
+      factsHtml('Original loan', loan) +
+      factsHtml(isFresh ? 'Starting point' : 'Where the loan is now', now) +
+    '</div>' +
+    '<section><h2>Scenario: <span class="report-name">' +
+      escapeHtml(res.scenario.name) + '</span></h2><ul>' +
+      plan.map(function (line) { return '<li>' + escapeHtml(line) + '</li>'; }).join('') +
+    '</ul></section>' +
+    outcome +
+    '<h2>Repayment schedule, ' + state.scheduleView + '</h2>' +
+    '<table>' + scheduleHtml(model, res) + '</table>' +
+    '<p class="report-note">' +
+      (outcome && res.scenario.id !== 'baseline'
+        ? 'Savings are measured against making no extra payments. ' : '') +
+      (outcome ? 'Original is the balance on the original schedule. ' : '') +
+      'This is a projection, ' +
+      'not a statement from your lender.</p>';
+}
+
+function bindReport() {
+  const pageTitle = document.title;
+
+  window.addEventListener('beforeprint', function () {
+    const model = buildModel();
+    $('report').innerHTML = reportHtml(model);
+    // Browsers suggest the title as the PDF's file name.
+    document.title = 'Loan summary – ' + selectedResult(model).scenario.name;
+  });
+
+  window.addEventListener('afterprint', function () {
+    document.title = pageTitle;
+    // Printing can fire a resize while the page is hidden, which would leave
+    // the chart drawn at the wrong width.
+    drawChart(buildModel());
+  });
+
+  $('print-report').addEventListener('click', function () { window.print(); });
 }
 
 /* ---- chart -------------------------------------------------------------- */
@@ -1782,6 +1925,7 @@ function init() {
   bindRateChanges();
   bindChart();
   bindTooltipDismissal();
+  bindReport();
 
   // A worked example beats an empty comparison table on first load.
   state.scenarios.push({
