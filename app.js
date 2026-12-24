@@ -1376,7 +1376,7 @@ function scheduleHtml(model, res) {
   const head = '<thead><tr>' +
     th(state.scheduleView === 'monthly' ? 'Month' : 'Year', 'The period each row covers.') +
     th('Opening', 'Balance owed at the start of the period.') +
-    th('Paid', 'Instalments paid during the period. The final one comes in light.') +
+    th('Paid', 'Instalments paid during the period. The final one clears whatever is left, so it can be lighter or heavier.') +
     th('Interest', 'Interest charged on the balance during the period.') +
     th('Principal', 'The part of the instalment that reduces the balance, interest excluded.') +
     th('Extra', 'Prepayments made on top of the instalment in this period.') +
