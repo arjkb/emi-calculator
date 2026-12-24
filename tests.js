@@ -288,6 +288,24 @@ test('a loan with no balance typed in is on schedule and closes on its stated da
   equal(model.results[0].run.lastMonth, 240);
 });
 
+// If this fails because the calculation was meant to change, update the figures
+// in the README too.
+test("the README's worked example still holds", function () {
+  const example = function (amount, everyK, startMonth) {
+    return modelFor({
+      current: { asOfDate: '2026-08-01', outstanding: 4200000 },
+      rules: [{ kind: 'recurring', amount: amount, everyK: everyK, startMonth: startMonth, endType: 'forever' }]
+    });
+  };
+  const monthly = example(5000, 1, 1), bonus = example(100000, 12, 3);
+  equal(monthly.asOfMonth, 62);
+  equal([monthly.aheadBy, monthly.scheduledBalance].map(formatPaise), ['₹1,81,927', '₹43,81,927']);
+  equal([monthly.results[0], monthly.results[1], bonus.results[1]].map(function (res) {
+    return [formatPaise(res.run.totalExtra), formatPaise(res.run.totalPaid)];
+  }), [['₹0', '₹71,13,675'], ['₹6,75,000', '₹65,40,151'], ['₹10,00,000', '₹62,34,158']]);
+  equal(formatPaise(monthly.results[1].delta.interestSaved), '₹5,73,524');
+});
+
 test('a loan on schedule closes on its stated date, whenever you look', function () {
   sampleLoans(60).forEach(function (loan) {
     [0, 0.3, 0.7, 0.95].forEach(function (elapsed) {

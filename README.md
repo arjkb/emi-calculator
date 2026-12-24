@@ -18,7 +18,7 @@ If you have made prepayments over the years, you probably cannot remember the
 amounts and dates. But your bank tells you the outstanding. That one number is
 enough. The app works out the rest and tells you where you stand:
 
-> **₹1,81,849 ahead of schedule.** The original schedule put you at ₹43,81,849
+> **₹1,81,927 ahead of schedule.** The original schedule put you at ₹43,81,927
 > after 62 months. Past prepayments account for the difference.
 
 *This example is ₹50,00,000 at 8.5% over 20 years, taken in June 2021, with
@@ -32,8 +32,11 @@ fixed "Do nothing" baseline.
 
 ## Running it
 
-Open `index.html` in a browser. That is all. There are no modules and no
-network calls, so opening the file directly works.
+Open `index.html` in a browser. That is all. There are no modules, so opening
+the file directly works.
+
+Nothing you type leaves your browser. The page does fetch its typeface from
+Google Fonts; without a connection it uses a system font instead.
 
 To serve it instead:
 
@@ -90,13 +93,13 @@ as front-loading goes up:
 
 | Scenario | Front-loaded | Total outlay |
 |---|---|---|
-| Do nothing | – | ₹71,13,531 |
-| ₹5,000 extra a month | ₹6,75,000 | ₹65,40,059 |
-| ₹1L bonus every year | ₹10,00,000 | ₹62,34,089 |
+| Do nothing | – | ₹71,13,675 |
+| ₹5,000 extra a month | ₹6,75,000 | ₹65,40,151 |
+| ₹1L bonus every year | ₹10,00,000 | ₹62,34,158 |
 
 That is not a trick. Both paths start at the same balance and end at zero, so
 what you pay is the balance plus the interest. Only the interest changes. Put
-in ₹6,75,000 early and you pay ₹5,73,472 less overall.
+in ₹6,75,000 early and you pay ₹5,73,524 less overall.
 
 **Saved per ₹1** is the interest cancelled by each rupee you pay early. Use it
 to rank plans against each other. It cannot tell you whether to prepay at all,
@@ -114,7 +117,8 @@ be worked out from a balance alone, so it is left out rather than guessed.
 - EMIs are whole rupees, **rounded to the nearest**, the same figure a bank
   quotes. A whole-rupee instalment almost never divides the balance exactly, so
   the last one clears whatever is left – it can come in lighter or heavier than
-  the rest. A loan with a stated tenure still runs exactly that many months.
+  the rest. A loan that is on schedule still runs exactly its stated tenure. One
+  that is behind runs longer.
 - Prepayments **shorten the tenure** by default. One-off prepayments can lower
   the EMI instead. Repeating extra payments always shorten the tenure.
 - Rate changes **keep the EMI and move the tenure** by default, which is what
@@ -132,8 +136,8 @@ Two things it does not model:
   the outstanding balance you enter.
 - **Total interest will not match a bank calculator exactly.** Those quote
   `EMI x months - principal`, which assumes every instalment is identical. The
-  last one is not, so this app is about a hundred rupees off them on a 20-year
-  loan, in the direction of being right.
+  last one is not, so this app can be up to a few hundred rupees off them on a
+  20-year loan, in the direction of being right.
 
 ## Files
 
@@ -141,7 +145,7 @@ Two things it does not model:
 |---|---|
 | `index.html` | Markup. Plain script tag, no modules. |
 | `app.js` | Part 1 is the calculation engine. Part 2 is the interface. |
-| `styles.css` | Hand-written. Stacks below 700px. Dark mode. |
+| `styles.css` | Hand-written. Stacks below 760px. |
 | `tests.html` | Runs the tests. Not needed to use the app. |
 | `tests.js` | The tests. |
 
@@ -159,7 +163,7 @@ you can use it from the browser console:
 emiFor(balancePaise, monthlyRate, months)   // the EMI formula
 monthsFor(balancePaise, monthlyRate, emi)   // the reverse
 expandRules(rules, offset, horizon)         // repeating rules to a flat list
-buildSchedule({ balance, annualRate, emi, events, startMonth })
+buildSchedule({ balance, annualRate, emi, events, startMonth, termMonths })
 balanceAtMonth(rows, k)
 compare(scenario, baseline)
 ```
@@ -170,12 +174,16 @@ the sanctioned amount at month 0. Each scenario starts from today's balance at
 month *k*. It steps through month by month, because the formula stops working
 once prepayments are involved.
 
+`termMonths` is the stated tenure, and is optional. Give it and the last
+instalment clears whatever rounding the EMI leaves over. Without it, that can
+run on into one more month.
+
 Try it in the console:
 
 ```js
 const P = emi.toPaise(5000000);
 const e = emi.emiFor(P, 8.5/12/100, 240);      // 4339100 paise, or ₹43,391
-const s = emi.buildSchedule({ balance: P, annualRate: 8.5, emi: e, startMonth: 0 });
+const s = emi.buildSchedule({ balance: P, annualRate: 8.5, emi: e, termMonths: 240 });
 s.months;                                       // 240
 s.rows[s.rows.length - 1].closingBalance;       // 0
 ```
@@ -183,7 +191,7 @@ s.rows[s.rows.length - 1].closingBalance;       // 0
 Three things hold exactly, not roughly. Principal plus prepayments always adds
 up to the starting balance, down to the paise. A repeating extra of ₹X a month
 gives the same schedule as raising the EMI by ₹X. And across 300 random loans,
-every one finishes in exactly its stated tenure.
+every one finishes in exactly its stated tenure. The tests check all three.
 
 If an EMI is too small to cover the interest, the app says so instead of
 looping forever. Runs stop at 1200 months. A prepayment bigger than the balance
@@ -202,13 +210,14 @@ Built to WCAG 2.2 Level AA.
 - Chart lines differ by dash pattern as well as colour, so they can be told
   apart without seeing hue.
 - Results recalculate as you type, and a status region says what changed.
-- All text meets 4.5:1 and all control edges 3:1.
+- All text meets 4.5:1, and the edges of fields and buttons 3:1. A scenario's
+  name is the one field with no edge until you use it.
 
-Not covered: dark mode, AAA contrast, and a real screen-reader pass, which
-needs a person rather than a checker.
+Not covered: AAA contrast, and a real screen-reader pass, which needs a person
+rather than a checker.
 
 ## Not built yet
 
 Flat rate comparison, APR including fees and GST, pre-EMI interest on
 part-released loans, daily reducing balance, saving your scenarios between
-visits, and the savings side (FD, RD, PPF, SIP).
+visits, a dark mode, and the savings side (FD, RD, PPF, SIP).
