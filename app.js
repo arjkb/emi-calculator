@@ -736,7 +736,7 @@ function bindInputs() {
   $('add-scenario').addEventListener('click', function () {
     state.scenarios.push({
       id: makeId(),
-      name: 'Scenario ' + state.scenarios.length,
+      name: newScenarioName(),
       rules: [defaultRule('recurring')]
     });
     renderAll();
@@ -772,6 +772,25 @@ function defaultRule(kind) {
     id: makeId(), kind: 'recurring', amount: 5000, everyK: 1,
     startMonth: 1, endType: 'forever', endValue: 12
   };
+}
+
+function nameTaken(name) {
+  return state.scenarios.some(function (sc) { return sc.name === name; });
+}
+
+/** 'Scenario 3', or the next number not already in use. */
+function newScenarioName() {
+  let n = state.scenarios.length;
+  while (nameTaken('Scenario ' + n)) n += 1;
+  return 'Scenario ' + n;
+}
+
+/** 'Bonus' -> 'Bonus (copy)', then 'Bonus (copy 2)' and so on. */
+function copyName(name) {
+  const base = name.replace(/ \(copy(?: \d+)?\)$/, '');
+  let copy = base + ' (copy)';
+  for (let n = 2; nameTaken(copy); n += 1) copy = base + ' (copy ' + n + ')';
+  return copy;
 }
 
 function findScenario(id) {
@@ -1046,7 +1065,7 @@ function bindScenarioList() {
     } else if (action === 'duplicate') {
       const copy = {
         id: makeId(),
-        name: sc.name === 'Do nothing' ? 'Scenario ' + state.scenarios.length : sc.name + ' (copy)',
+        name: isBaseline ? newScenarioName() : copyName(sc.name),
         rules: sc.rules.map(function (r) {
           const clone = Object.assign({}, r);
           clone.id = makeId();

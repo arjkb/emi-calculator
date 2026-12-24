@@ -430,6 +430,23 @@ test('a new rate change starts from the rate in use', function () {
   equal(defaultRateChange().rate, 9, 'brand new, so half a point over the original 8.5');
 });
 
+test('a new scenario never reuses a name', function () {
+  modelFor();
+  const names = function (list) {
+    state.scenarios = list.map(function (name) { return { id: name, name: name, rules: [] }; });
+  };
+  names(['Do nothing', 'A', 'B']);
+  equal(newScenarioName(), 'Scenario 3');
+  names(['Do nothing', 'B', 'Scenario 3']); // A was removed
+  equal(newScenarioName(), 'Scenario 4');
+
+  names(['Do nothing', 'Bonus']);
+  equal(copyName('Bonus'), 'Bonus (copy)');
+  names(['Do nothing', 'Bonus', 'Bonus (copy)']);
+  equal(copyName('Bonus'), 'Bonus (copy 2)');
+  equal(copyName('Bonus (copy)'), 'Bonus (copy 2)', 'a copy of a copy');
+});
+
 /* ---- the chart ----------------------------------------------------------- */
 
 /** Put a chart of the given width on the page while `run` uses it. */
