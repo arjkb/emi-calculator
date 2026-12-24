@@ -194,6 +194,11 @@ function buildSchedule(opts) {
     const n = monthsFor(balance, r, emi);
     if (n !== Infinity) target = from + n;
   };
+  // Instalments still to come after month `from`. The formula rounds up, so on
+  // its own it can count one more than the loan has left.
+  const monthsLeft = function (from) {
+    return Math.min(target - from, monthsFor(balance, r, emi));
+  };
 
   while (balance > 0) {
     if (rows.length >= MAX_MONTHS) {
@@ -249,15 +254,17 @@ function buildSchedule(opts) {
       // it to the payoff amount rather than treating it as an error.
       const amount = Math.min(due[j].amount, balance);
       if (amount <= 0) continue;
-      const balanceBefore = balance;
+      const left = monthsLeft(month);
       balance -= amount;
       prepaid += amount;
       if (due[j].mode === 'emi' && balance > 0) {
         // Hold the payoff date, lower the instalment.
-        const keepMonths = monthsFor(balanceBefore, r, emi);
-        if (keepMonths !== Infinity) emi = emiFor(balance, r, keepMonths);
+        emi = emiFor(balance, r, left);
+        target = month + left;
+      } else {
+        // Paying early can bring the payoff date forward, never push it back.
+        target = month + monthsLeft(month);
       }
-      retarget(month);
     }
 
     totalInterest += interest;

@@ -155,6 +155,41 @@ test('an EMI below the interest is an error, not an endless loop', function () {
   ok(/does not cover/.test(run.error), 'got ' + run.error);
 });
 
+test('lowering the EMI holds the payoff date, with no oversized last instalment', function () {
+  [120, 180, 240, 300, 360].forEach(function (months) {
+    [7.5, 8.1, 8.5, 9, 9.35].forEach(function (rate) {
+      for (let rupees = 2000000; rupees <= 9000000; rupees += 250000) {
+        const balance = toPaise(rupees);
+        const run = buildSchedule({
+          balance: balance, annualRate: rate, termMonths: months,
+          emi: emiFor(balance, monthlyRate(rate), months),
+          events: expandRules([
+            { kind: 'oneoff', amount: toPaise(100000), month: 1, mode: 'emi' },
+            { kind: 'oneoff', amount: toPaise(50000), month: 20, mode: 'emi' }
+          ])
+        });
+        const what = [rupees, rate, months].join(', ');
+        equal(run.months, months, what);
+        const last = run.rows[months - 1].emi, usual = run.rows[months - 2].emi;
+        ok(last < usual * 1.1, what + ': last instalment ' + last + ', the rest ' + usual);
+      }
+    });
+  });
+});
+
+test('lowering the EMI after shortening the tenure keeps the shorter tenure', function () {
+  const balance = toPaise(5000000);
+  const early = { kind: 'oneoff', amount: toPaise(1000000), month: 1, mode: 'tenure' };
+  const later = { kind: 'oneoff', amount: toPaise(100000), month: 12, mode: 'emi' };
+  const months = [[early], [early, later]].map(function (rules) {
+    return buildSchedule({
+      balance: balance, annualRate: 8.5, termMonths: 240, emi: toPaise(43391),
+      events: expandRules(rules)
+    }).months;
+  });
+  equal(months[1], months[0]);
+});
+
 /* ---- amount fields ------------------------------------------------------- */
 
 test('an amount keeps its paise', function () {
@@ -203,6 +238,15 @@ test('the default loan is on schedule and closes on its stated date', function (
   const model = modelFor();
   equal(model.aheadBy, 0);
   equal(model.results[0].run.lastMonth, 240);
+});
+
+test('a plan that lowers the EMI closes when doing nothing would', function () {
+  const run = modelFor({
+    rules: [{ kind: 'oneoff', amount: 100000, month: 1, mode: 'emi' }]
+  }).results[1].run;
+  equal(run.lastMonth, 240);
+  equal(run.finalEmi, toPaise(42387));
+  ok(run.rows[run.rows.length - 1].emi < toPaise(43000), 'the last instalment is oversized');
 });
 
 runTests();
