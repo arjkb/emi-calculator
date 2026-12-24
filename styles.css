@@ -641,14 +641,21 @@ td:first-child {
 
 #schedule td:first-child, #schedule th:first-child { width: 96px; white-space: nowrap; }
 
+/* A long scenario name wraps instead of stretching the table. */
+#comparison tbody th {
+  white-space: normal;
+  max-width: 240px;
+  overflow-wrap: anywhere;
+}
+
 /* The name cell keeps its swatch on the same line as the label. */
-td .name {
+tbody th .name {
   display: flex;
   align-items: center;
   gap: 9px;
 }
 
-td .name .swatch { width: 8px; height: 8px; }
+tbody th .name .swatch { width: 8px; height: 8px; }
 
 /* Best value in a column: a tight block behind the figure, not a full-cell
    wash. */
